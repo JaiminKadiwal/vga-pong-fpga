@@ -1,0 +1,131 @@
+# VGA Pong: requirements spec
+
+Version 0.1, 2026-11-27. Status: draft, open items listed at the end.
+
+## 1. Purpose
+
+VGA Pong is a stand-alone Pong arcade game on the Digilent Cmod A7 35T. It draws the game on a VGA
+monitor and is played with physical push buttons. It supports two players, one player practicing
+against a wall, and one player against a computer opponent. No computer or phone is needed to play.
+
+This document says what the game does, not how it is built. Every line below must be testable.
+Values written as `TBD-n` are not decided yet; see section 4.
+
+## 2. Requirements
+
+### Video (VID)
+
+| ID | Requirement |
+|---|---|
+| REQ-VID-01 | The game shall output 640 x 480 video at 60 Hz (VESA industry standard timing, pixel clock within 0.5% of 25.175 MHz). |
+| REQ-VID-02 | All objects (paddles, ball, net, digits, text) shall be white on a black background. |
+| REQ-VID-03 | All color outputs shall be black outside the 640 x 480 visible area. |
+| REQ-VID-04 | During play the screen shall show two paddles, one ball, a dashed center net and the score. |
+| REQ-VID-05 | Every object shall be drawn at one position for a whole frame (no tearing). |
+| REQ-VID-06 | All moving objects shall stay fully inside the 640 x 480 visible area. |
+
+### Input (INP)
+
+| ID | Requirement |
+|---|---|
+| REQ-INP-01 | The game shall use six push buttons: P1 up, P1 down, P2 up, P2 down, start, reset. |
+| REQ-INP-02 | Each physical press of start or reset shall act exactly once, even with contact bounce. |
+| REQ-INP-03 | A press shall take effect within TBD-1 ms. |
+| REQ-INP-04 | Holding a button shall not repeat start or reset actions. |
+
+### Paddles (PAD)
+
+| ID | Requirement |
+|---|---|
+| REQ-PAD-01 | Holding a paddle's up or down button shall move that paddle in that direction. |
+| REQ-PAD-02 | A paddle shall start slow when its button is first held and speed up the longer it is held, up to a maximum of TBD-2 px per frame. |
+| REQ-PAD-03 | Releasing the button shall stop the paddle and reset its speed to the slow start value. |
+| REQ-PAD-04 | A paddle shall stop at the top and bottom of the field and never leave it. |
+| REQ-PAD-05 | Paddles shall be TBD-3 px tall and TBD-4 px wide, the left one near the left edge and the right one near the right edge. |
+
+### Ball (BAL)
+
+| ID | Requirement |
+|---|---|
+| REQ-BAL-01 | The ball shall be a square of TBD-5 px. |
+| REQ-BAL-02 | The ball position shall update once per frame. |
+| REQ-BAL-03 | The ball shall bounce off the top and bottom edges of the field, keeping its horizontal direction. |
+| REQ-BAL-04 | When the ball hits a paddle it shall reverse horizontal direction. |
+| REQ-BAL-05 | The angle the ball leaves a paddle at shall depend on where it hits the paddle: near flat at the center, steeper toward the ends, with at least TBD-6 different angles. |
+| REQ-BAL-06 | A paddle moving at the moment of the hit shall push the ball's angle further in the paddle's direction of motion. |
+| REQ-BAL-07 | The ball shall not travel only at 0 or 45 degrees; angles between them shall occur in normal play. |
+| REQ-BAL-08 | Every 5 paddle hits in a rally, the ball speed shall increase by one step. |
+| REQ-BAL-09 | Speed steps shall get smaller as the rally goes on, and the speed shall never exceed TBD-7. |
+| REQ-BAL-10 | The ball shall not pass through a paddle at any speed up to its maximum. |
+| REQ-BAL-11 | After a point, the ball speed and the rally hit count shall return to their start values. |
+
+### Game flow (GAM)
+
+| ID | Requirement |
+|---|---|
+| REQ-GAM-01 | At power-up and after reset the game shall show a menu with three modes: 2 player, practice, vs computer. |
+| REQ-GAM-02 | In the menu, P1 up and P1 down shall move a highlight between modes, and start shall begin the highlighted mode. |
+| REQ-GAM-03 | In the vs computer mode, the menu shall also offer easy and hard. |
+| REQ-GAM-04 | Each rally shall start with the ball in the center, still for TBD-8 s, then moving toward the player who lost the last point. |
+| REQ-GAM-05 | The first serve of a match shall go toward TBD-9. |
+| REQ-GAM-06 | A point shall be scored when the ball passes fully beyond a paddle's edge of the screen. |
+| REQ-GAM-07 | Pressing reset at any time shall end the match and return to the menu. |
+| REQ-GAM-08 | In 1-player modes the human shall always play the left paddle with the P1 buttons. |
+
+### Modes (MOD)
+
+| ID | Requirement |
+|---|---|
+| REQ-MOD-01 | 2 player: each player controls one paddle; the first to 7 points wins. |
+| REQ-MOD-02 | Practice: the right side shall be a full-height wall that the ball bounces off. |
+| REQ-MOD-03 | Practice: the score shall count paddle hits in the current rally, reset to 0 on a miss, and the best rally since entering practice shall also be shown. |
+| REQ-MOD-04 | Practice: the game shall continue until reset (no game over). |
+| REQ-MOD-05 | Vs computer: the computer shall move the right paddle to follow the ball, with a capped paddle speed so the human can win. |
+| REQ-MOD-06 | Vs computer: hard shall have a higher speed cap and react sooner than easy. |
+| REQ-MOD-07 | Vs computer: the first to 7 points wins. |
+
+### Score and game over (SCR)
+
+| ID | Requirement |
+|---|---|
+| REQ-SCR-01 | During play the score shall be shown at the top center as P1 score, a separator, P2 score. |
+| REQ-SCR-02 | Score digits shall be at least TBD-10 px tall and readable from 2 m. |
+| REQ-SCR-03 | The score shown shall update within one frame of a point. |
+| REQ-SCR-04 | When a player reaches 7 points the game shall show a winner screen naming the winner and the final score. |
+| REQ-SCR-05 | On the winner screen, start shall return to the menu. |
+
+### System (SYS)
+
+| ID | Requirement |
+|---|---|
+| REQ-SYS-01 | The design shall run on the Digilent Cmod A7 35T (xc7a35tcpg236-1) with the course VGA Pmod. |
+| REQ-SYS-02 | The design shall be stored in the board's flash and start by itself at power-up. |
+| REQ-SYS-03 | The game shall be fully playable with only the board, the buttons, a VGA monitor and USB power. |
+| REQ-SYS-04 | The game shall reach the menu within TBD-11 s of power-up. |
+
+## 3. Out of scope
+
+| ID | Item |
+|---|---|
+| OUT-01 | Sound. |
+| OUT-02 | Pause. |
+| OUT-03 | Wireless controller over BLE (optional extension, not part of this spec). |
+| OUT-04 | Saved high scores (optional extension). |
+| OUT-05 | Neural network opponent (optional extension; it would only replace the vs computer logic). |
+| OUT-06 | Colors other than white on black. |
+| OUT-07 | Choosing sides in 1-player modes. |
+
+## 4. Open items
+
+| ID | Question | Notes |
+|---|---|---|
+| TBD-1 | Max button response time | Debounce filter time sets the floor; about 50 ms feels instant. |
+| TBD-2 | Paddle max speed, and how fast it ramps up | Tune in the golden model. |
+| TBD-3, TBD-4 | Paddle height and width | |
+| TBD-5 | Ball size | |
+| TBD-6 | Number of distinct leave angles | |
+| TBD-7 | Start speed, step sizes, max ball speed | Tune in the golden model; must still satisfy REQ-BAL-10. |
+| TBD-8 | Pause before a serve | |
+| TBD-9 | Direction of the first serve of a match | For example, toward P1, or random. |
+| TBD-10 | Digit height | |
+| TBD-11 | Max time from power-up to menu | Flash load time is the main part. |
