@@ -35,7 +35,7 @@ The screen is drawn line by line, top to bottom. If the ball moves while it is b
 it shows the old position and half the new one (tearing).
 
 So game state only changes during vertical blanking. VGA timing gives a one clock pulse,
-`frame_tick`, at the end of line 479. Physics and the game FSM update only on that pulse. The
+`frame_tick`, at the end of line 479. The update starts on that pulse and finishes inside blanking (see 007). The
 renderer just reads.
 
 ```
@@ -77,3 +77,16 @@ The ball keeps its position and velocity with a fraction, so it can move at angl
 degrees. For example, dx = 1.0 and dy = 0.5 px per frame moves the drawn y once every two frames, an
 angle of atan(0.5) = 26.6 degrees. Only the whole pixel leaves the ball block, since nothing else
 needs the fraction.
+
+## 009: No automatic recovery if the MMCM loses lock
+
+While `locked` is 0, the FSM holds the menu and freezes everything. The MMCM reset is tied off, so if
+it ever lost lock while running, a power cycle is the fix. The input is the board's fixed 12 MHz
+oscillator, so losing lock while running is very unlikely, and recovery logic isn't worth the
+complexity. We accept that risk.
+
+## 010: Button presses wait until the FSM uses them
+
+The FSM only runs once per frame, but a `pressed` pulse is one clock long. So the FSM keeps a
+`pending` bit per button: any press sets it, and the FSM's update reads and clears it. Reset wins if
+it is pending. A press can't be lost, even a very short one.

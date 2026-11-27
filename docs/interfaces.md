@@ -7,15 +7,20 @@ file, this file wins.
 
 - Everything runs on `clk` (25.175 MHz). All outputs are registered.
 - **Pulse**: high for exactly one clock. **Level**: held until changed.
-- Positions are the **top-left** pixel of the object. x is `unsigned(9 downto 0)` (0 to 639), y is
-  `unsigned(8 downto 0)` (0 to 479). Watch for overflow when adding a size to y near the bottom.
-- Inside the game blocks ports use `unsigned`, `std_logic` and records from `pong_pkg`. Only
-  `pong_top` ports, which go to real pins, are plain `std_logic` and `std_logic_vector`.
+- Positions are the **top-left** pixel of the object. Paddle y is `unsigned(8 downto 0)` (0 to 479).
+  Ball x is `signed(10 downto 0)` because the ball can leave the screen to score (-1024 to 1023).
+  Ball y is `unsigned(8 downto 0)`, the ball never leaves at the top or bottom.
+- **Widen before you add.** Add sizes and speeds at a width that can't wrap, then compare. A 9 bit
+  y of 480 plus a 32 px paddle wraps to 0.
+- Inside the game blocks ports use `unsigned`, `signed`, `std_logic` and records from `pong_pkg`.
+  Only `pong_top` ports, which go to real pins, are plain `std_logic` and `std_logic_vector`.
 - Fractions stay inside the ball. Every port carries whole pixels.
+- Clock ports (`clk`) are on every block and left out of the tables below.
 
 ## Frame update chain
 
-Once per frame, during blanking:
+One update starts at `frame_tick`. Every change to published state finishes inside that same
+blanking interval.
 
 ```
 frame_tick ─▶ cpu_player, paddle L, paddle R ─▶ paddle_done ─▶ ball ─▶ ball_done ─▶ game_fsm
@@ -23,11 +28,19 @@ frame_tick ─▶ cpu_player, paddle L, paddle R ─▶ paddle_done ─▶ ball 
 
 - Every block in the chain always raises its `done`, even when frozen. A frozen block just doesn't
   move. The chain never stops.
-- `cpu_player` uses the ball position from the previous frame. That lag is on purpose.
-- The two paddles take the same number of clocks, so the ball starts on their shared `paddle_done`.
-- Everything in the chain finishes long before line 0 (36,000 clocks available, see decision 003).
+- Both paddles finish a fixed number of clocks after `start`, the same for both. `paddle_done` is
+  paddle L's `done`. The testbench checks that paddle R's `done` comes on the same clock.
+- `cpu_player` and the paddles start on the same pulse, so the paddle uses the CPU's command from
+  the previous frame. With the CPU looking at last frame's ball, its reaction is 2 frames behind,
+  plus whatever extra delay `level` adds. The CPU's first command after power-up is neither up nor
+  down.
+- Budget: the whole chain must finish within 36,000 clocks (decision 003). Each block should stay
+  under 1,000.
 
-## Button bit order
+## Button bit order and wiring
+
+All six buttons are external, active low, with the FPGA's internal pull-up on each pin (pressed = 0).
+The board's own two buttons are not used.
 
 | Bit | Button |
 |---|---|
@@ -52,9 +65,11 @@ frame_tick ─▶ cpu_player, paddle L, paddle R ─▶ paddle_done ─▶ ball 
 
 | Port | Dir | Type | Meaning |
 |---|---|---|---|
-| `btn_n` | in | std_logic_vector(5 downto 0) | Raw buttons, active low (pressed = 0), bit order above |
+| `btn_n` | in | std_logic_vector(5 downto 0) | Raw buttons, active low, bit order above |
 | `held` | out | std_logic_vector(5 downto 0) | Level. 1 while the debounced button is pressed. |
 | `pressed` | out | std_logic_vector(5 downto 0) | Pulse on each new press |
+
+Inside: invert to active high, synchronize (3 flip-flops), then debounce, then edge detect.
 
 ### vga_timing
 
@@ -74,10 +89,10 @@ frame_tick ─▶ cpu_player, paddle L, paddle R ─▶ paddle_done ─▶ ball 
 |---|---|---|---|
 | `start` | in | std_logic | Pulse, `frame_tick` |
 | `freeze` | in | std_logic | Level. 1 = don't move. |
-| `up`, `down` | in | std_logic | Level, from `held` or `cpu_player` |
+| `up`, `down` | in | std_logic | Level, from `held` or `cpu_player`. Both 1 = stop. |
 | `max_speed` | in | unsigned | Level. Speed cap in px per frame. |
 | `y` | out | unsigned(8 downto 0) | Top of the paddle |
-| `vel` | out | signed | Speed this frame, px per frame, + is down. The ball uses it for the nudge. |
+| `vel` | out | signed | How far the paddle actually moved this frame, after stopping at the edge. + is down. 0 when frozen or stopped at an edge. The ball uses it for the nudge. |
 | `done` | out | std_logic | Pulse when `y` and `vel` are updated |
 
 ### cpu_player
@@ -86,7 +101,8 @@ frame_tick ─▶ cpu_player, paddle L, paddle R ─▶ paddle_done ─▶ ball 
 |---|---|---|---|
 | `start` | in | std_logic | Pulse, `frame_tick` |
 | `level` | in | std_logic | Level. 0 = easy, 1 = hard. |
-| `ball_x`, `ball_y` | in | unsigned | Ball position from last frame |
+| `ball_x` | in | signed(10 downto 0) | Ball position from last frame |
+| `ball_y` | in | unsigned(8 downto 0) | Ball position from last frame |
 | `paddle_y` | in | unsigned(8 downto 0) | Right paddle position |
 | `up`, `down` | out | std_logic | Level, held for the frame |
 
@@ -99,63 +115,85 @@ vs computer mode. `max_speed` comes from the mode and level too.
 |---|---|---|---|
 | `start` | in | std_logic | Pulse, `paddle_done` |
 | `freeze` | in | std_logic | Level. 1 = stay still. |
-| `serve` | in | std_logic | Pulse. Latched, applied on the next update: ball to center, start speed. |
+| `serve` | in | std_logic | Pulse. Latched until the next update, which recenters the ball at start speed and hit count 0. Serve wins over `freeze`. |
 | `serve_dir` | in | std_logic | Level. 0 = toward left, 1 = toward right. |
 | `right_is_wall` | in | std_logic | Level. 1 in practice mode. |
 | `paddle_l_y`, `paddle_r_y` | in | unsigned(8 downto 0) | This frame's paddle positions |
-| `paddle_l_vel`, `paddle_r_vel` | in | signed | This frame's paddle speeds |
-| `x` | out | unsigned(9 downto 0) | Whole pixel only |
+| `paddle_l_vel`, `paddle_r_vel` | in | signed | This frame's paddle movement |
+| `x` | out | signed(10 downto 0) | Whole pixel only |
 | `y` | out | unsigned(8 downto 0) | Whole pixel only |
 | `events` | out | `ball_events_t` | Valid only on the clock `done` is high |
 | `done` | out | std_logic | Pulse when the update is finished |
+
+Event rules:
+- Every update produces a fresh set of events. Nothing carries over from the last frame.
+- A frozen update or a serve update produces no events.
+- `out_left` and `out_right` are never both 1. Once the ball is out, it raises the out event once,
+  then waits for `serve`.
 
 ### game_fsm
 
 | Port | Dir | Type | Meaning |
 |---|---|---|---|
-| `locked` | in | std_logic | Stay in start state until 1 |
+| `locked` | in | std_logic | While 0, hold MENU and both freezes |
 | `start` | in | std_logic | Pulse, `ball_done` |
 | `events` | in | `ball_events_t` | Read on `start` |
 | `pressed` | in | std_logic_vector(5 downto 0) | From `buttons` |
-| `freeze` | out | std_logic | Level, to paddles and ball |
+| `freeze_paddles` | out | std_logic | Level, to both paddles |
+| `freeze_ball` | out | std_logic | Level, to the ball |
 | `serve`, `serve_dir` | out | std_logic | See ball |
 | `right_is_wall` | out | std_logic | Level |
 | `mode` | out | `mode_t` | Level |
 | `cpu_level` | out | std_logic | Level |
 | `ui` | out | `ui_state_t` | Level. Everything the renderer needs from the FSM. |
 
+Button presses:
+- The FSM keeps a 6 bit `pending` register. Every clock, any `pressed` bit sets its `pending` bit.
+- On `start` the FSM acts on `pending` and clears it, so a press is never lost between updates.
+- If reset is pending, it wins over everything else in that update.
+
+Freezes: during the serve pause `freeze_ball` = 1 and `freeze_paddles` = 0, so players can line up.
+
 ### renderer
 
 | Port | Dir | Type | Meaning |
 |---|---|---|---|
 | `hcount`, `vcount`, `hsync`, `vsync`, `blank` | in | | From `vga_timing` |
-| `state` | in | `game_state_t` | Positions plus `ui` |
+| `state` | in | `game_state_t` | Positions plus `ui`, bundled in `pong_top` |
 | `red`, `green`, `blue` | out | std_logic_vector(1 downto 0) | To the VGA Pmod |
 | `hsync_o`, `vsync_o` | out | std_logic | Syncs delayed to match the pixel pipeline |
+
+The ball can be partly off screen when it scores. The renderer only draws pixels inside 640 x 480.
 
 ## Records in pong_pkg
 
 | Record | Field | Type | Meaning |
 |---|---|---|---|
 | `ball_events_t` | `paddle_hit` | std_logic | Ball bounced off a paddle |
-| | `wall_hit` | std_logic | Ball bounced off top, bottom, or the practice wall |
+| | `wall_hit` | std_logic | Ball bounced off top, bottom, or the practice wall. Not used by the FSM yet. |
 | | `out_left` | std_logic | Ball fully past the left edge |
 | | `out_right` | std_logic | Ball fully past the right edge |
-| `ui_state_t` | `screen` | `screen_t` | MENU, GAME or WINNER |
-| | `menu_sel` | unsigned(1 downto 0) | Highlighted menu row |
-| | `score_l`, `score_r` | unsigned(6 downto 0) | 0 to 99. In practice: current streak and best. |
+| `ui_state_t` | `screen` | `screen_t` | MENU, DIFFICULTY, GAME or WINNER |
+| | `menu_sel` | unsigned(1 downto 0) | Highlighted row on the current menu screen |
+| | `mode` | `mode_t` | So the renderer can draw the practice wall and streak labels |
+| | `cpu_level` | std_logic | Shown on the difficulty screen |
+| | `score_l`, `score_r` | unsigned(6 downto 0) | 0 to 99, stop at 99. In practice: current streak and best. |
 | | `winner` | std_logic | 0 = left, 1 = right |
 | `game_state_t` | `paddle_l_y`, `paddle_r_y` | unsigned(8 downto 0) | |
-| | `ball_x` | unsigned(9 downto 0) | |
+| | `ball_x` | signed(10 downto 0) | |
 | | `ball_y` | unsigned(8 downto 0) | |
 | | `ui` | `ui_state_t` | |
 
 | Type | Values |
 |---|---|
-| `screen_t` | MENU, GAME, WINNER |
+| `screen_t` | MENU, DIFFICULTY, GAME, WINNER |
 | `mode_t` | TWO_PLAYER, PRACTICE, VS_CPU |
+
+The speed-step hit count lives inside the ball, separate from the displayed scores, so stopping the
+display at 99 never stops the speed steps.
 
 ## Open
 
 - Widths of `max_speed` and `vel`: set once the paddle speeds are tuned in the golden model.
-- What a practice streak above 99 shows (cap at 99, or wrap).
+- Collision rules, fixed-point format, angle and speed tables: ball design doc.
+- Exact pixel pipeline delays: renderer design doc.

@@ -1,6 +1,6 @@
 # VGA Pong: requirements spec
 
-Version 0.1, 2026-11-27. Status: draft, open items listed at the end.
+Version 0.2, 2026-11-27. Status: draft, open items listed at the end.
 
 ## 1. Purpose
 
@@ -20,18 +20,19 @@ Values written as `TBD-n` are not decided yet; see section 4.
 | REQ-VID-01 | The game shall output 640 x 480 video at 60 Hz (VESA industry standard timing, pixel clock within 0.5% of 25.175 MHz). |
 | REQ-VID-02 | All objects (paddles, ball, net, digits, text) shall be white on a black background. |
 | REQ-VID-03 | All color outputs shall be black outside the 640 x 480 visible area. |
-| REQ-VID-04 | During play the screen shall show two paddles, one ball, a dashed center net and the score. |
+| REQ-VID-04 | During play the screen shall show two paddles, one ball, a dashed center net and the score. In practice mode the right paddle is replaced by a full-height wall line at the right edge. |
 | REQ-VID-05 | Every object shall be drawn at one position for a whole frame (no tearing). |
-| REQ-VID-06 | All moving objects shall stay fully inside the 640 x 480 visible area. |
+| REQ-VID-06 | Paddles shall stay fully inside the 640 x 480 visible area. The ball shall stay inside it too, except when it leaves past the left or right edge to score; any part outside the screen is not drawn. |
 
 ### Input (INP)
 
 | ID | Requirement |
 |---|---|
-| REQ-INP-01 | The game shall use six push buttons: P1 up, P1 down, P2 up, P2 down, start, reset. |
+| REQ-INP-01 | The game shall use six external push buttons: P1 up, P1 down, P2 up, P2 down, start, reset. The board's own two buttons are not used. |
 | REQ-INP-02 | Each physical press of start or reset shall act exactly once, even with contact bounce. |
 | REQ-INP-03 | A press shall take effect within TBD-1 ms. |
 | REQ-INP-04 | Holding a button shall not repeat start or reset actions. |
+| REQ-INP-05 | A press shall never be lost, even if it is shorter than one frame. |
 
 ### Paddles (PAD)
 
@@ -40,6 +41,7 @@ Values written as `TBD-n` are not decided yet; see section 4.
 | REQ-PAD-01 | Holding a paddle's up or down button shall move that paddle in that direction. |
 | REQ-PAD-02 | A paddle shall start slow when its button is first held and speed up the longer it is held, up to a maximum of TBD-2 px per frame. |
 | REQ-PAD-03 | Releasing the button shall stop the paddle and reset its speed to the slow start value. |
+| REQ-PAD-06 | Holding up and down together shall stop the paddle. Changing direction shall restart the ramp from the slow start value. |
 | REQ-PAD-04 | A paddle shall stop at the top and bottom of the field and never leave it. |
 | REQ-PAD-05 | Paddles shall be TBD-3 px tall and TBD-4 px wide, the left one near the left edge and the right one near the right edge. |
 
@@ -65,8 +67,8 @@ Values written as `TBD-n` are not decided yet; see section 4.
 |---|---|
 | REQ-GAM-01 | At power-up and after reset the game shall show a menu with three modes: 2 player, practice, vs computer. |
 | REQ-GAM-02 | In the menu, P1 up and P1 down shall move a highlight between modes, and start shall begin the highlighted mode. |
-| REQ-GAM-03 | In the vs computer mode, the menu shall also offer easy and hard. |
-| REQ-GAM-04 | Each rally shall start with the ball in the center, still for TBD-8 s, then moving toward the player who lost the last point. |
+| REQ-GAM-03 | Choosing vs computer shall open a second menu with easy and hard, picked with P1 up, P1 down and start. |
+| REQ-GAM-04 | Each rally shall start with the ball in the center, still for TBD-8 s, then moving toward the player who lost the last point. Paddles may move during this pause. |
 | REQ-GAM-05 | The first serve of a match shall go toward TBD-9. |
 | REQ-GAM-06 | A point shall be scored when the ball passes fully beyond a paddle's edge of the screen. |
 | REQ-GAM-07 | Pressing reset at any time shall end the match and return to the menu. |
@@ -77,8 +79,8 @@ Values written as `TBD-n` are not decided yet; see section 4.
 | ID | Requirement |
 |---|---|
 | REQ-MOD-01 | 2 player: each player controls one paddle; the first to 7 points wins. |
-| REQ-MOD-02 | Practice: the right side shall be a full-height wall that the ball bounces off. |
-| REQ-MOD-03 | Practice: the score shall count paddle hits in the current rally, reset to 0 on a miss, and the best rally since entering practice shall also be shown. |
+| REQ-MOD-02 | Practice: the right side shall be a full-height wall that the ball bounces off. Every serve goes toward the left paddle. Wall hits do not count toward speed steps. |
+| REQ-MOD-03 | Practice: the score shall count paddle hits in the current rally, reset to 0 on a miss, and the best rally since entering practice shall also be shown. Both stop at 99. |
 | REQ-MOD-04 | Practice: the game shall continue until reset (no game over). |
 | REQ-MOD-05 | Vs computer: the computer shall move the right paddle to follow the ball, with a capped paddle speed so the human can win. |
 | REQ-MOD-06 | Vs computer: hard shall have a higher speed cap and react sooner than easy. |
@@ -88,10 +90,10 @@ Values written as `TBD-n` are not decided yet; see section 4.
 
 | ID | Requirement |
 |---|---|
-| REQ-SCR-01 | During play the score shall be shown at the top center as P1 score, a separator, P2 score. |
+| REQ-SCR-01 | During play the score shall be shown at the top center as P1 score, a separator, P2 score. In practice mode it shows the current streak and the best streak instead. |
 | REQ-SCR-02 | Score digits shall be at least TBD-10 px tall and readable from 2 m. |
 | REQ-SCR-03 | The score shown shall update within one frame of a point. |
-| REQ-SCR-04 | When a player reaches 7 points the game shall show a winner screen naming the winner and the final score. |
+| REQ-SCR-04 | When a player reaches 7 points the game shall show a winner screen naming the winner and the final score. No more points are scored after that. |
 | REQ-SCR-05 | On the winner screen, start shall return to the menu. |
 
 ### System (SYS)
