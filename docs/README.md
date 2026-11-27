@@ -11,4 +11,4 @@ Written plan, in the order it gets written:
 | `verif_plan.md` | which test proves each requirement |
 | `conventions.md` | naming, reset policy, coding rules |
 | `bringup_log.md` | what was tried on hardware and what happened |
-| `decisions/` | decision records |
+| `decisions.md` | the big design choices and why |
