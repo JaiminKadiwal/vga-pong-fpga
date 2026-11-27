@@ -59,7 +59,7 @@ The board's own two buttons are not used.
 |---|---|---|---|
 | `clk_12` | in | std_logic | 12 MHz board clock |
 | `clk` | out | std_logic | 25.175 MHz pixel clock |
-| `locked` | out | std_logic | Level. 1 when `clk` is stable. |
+| `locked` | out | std_logic | Level. 1 when `clk` is stable. Already synchronized to `clk` (2 flip-flops after the MMCM's `LOCKED`). |
 
 ### buttons
 
@@ -89,6 +89,7 @@ Inside: invert to active high, synchronize (3 flip-flops), then debounce, then e
 |---|---|---|---|
 | `start` | in | std_logic | Pulse, `frame_tick` |
 | `freeze` | in | std_logic | Level. 1 = don't move. |
+| `recenter` | in | std_logic | Pulse. Latched until the next update, which puts the paddle at the vertical center with its ramp reset. Wins over `freeze`. |
 | `up`, `down` | in | std_logic | Level, from `held` or `cpu_player`. Both 1 = stop. |
 | `max_speed` | in | unsigned | Level. Speed cap in px per frame. |
 | `y` | out | unsigned(8 downto 0) | Top of the paddle |
@@ -135,11 +136,12 @@ Event rules:
 
 | Port | Dir | Type | Meaning |
 |---|---|---|---|
-| `locked` | in | std_logic | While 0, hold MENU and both freezes |
+| `locked` | in | std_logic | From `clocking`, already synchronized. While 0, hold MENU and both freezes. |
 | `start` | in | std_logic | Pulse, `ball_done` |
 | `events` | in | `ball_events_t` | Read on `start` |
 | `pressed` | in | std_logic_vector(5 downto 0) | From `buttons` |
 | `freeze_paddles` | out | std_logic | Level, to both paddles |
+| `recenter` | out | std_logic | Pulse, to both paddles, at the start of every match |
 | `freeze_ball` | out | std_logic | Level, to the ball |
 | `serve`, `serve_dir` | out | std_logic | See ball |
 | `right_is_wall` | out | std_logic | Level |
@@ -148,9 +150,14 @@ Event rules:
 | `ui` | out | `ui_state_t` | Level. Everything the renderer needs from the FSM. |
 
 Button presses:
-- The FSM keeps a 6 bit `pending` register. Every clock, any `pressed` bit sets its `pending` bit.
-- On `start` the FSM acts on `pending` and clears it, so a press is never lost between updates.
+- The FSM keeps a 6 bit `pending` register: `pending <= (pending and not clear) or pressed`, where
+  `clear` is high on the clock the FSM acts on `pending`. A press that arrives on that same clock
+  stays pending for the next update. Nothing is lost.
+- One bit per button is enough: a debounced press lasts at least the debounce time (about 42 ms),
+  so two presses of one button are at least about 84 ms apart, longer than one frame (16.7 ms).
 - If reset is pending, it wins over everything else in that update.
+- Paddles don't need this. They read `held`, a level that lasts at least 42 ms, so every frame
+  update (every 16.7 ms) sees it.
 
 Freezes: during the serve pause `freeze_ball` = 1 and `freeze_paddles` = 0, so players can line up.
 

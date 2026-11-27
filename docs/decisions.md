@@ -88,5 +88,6 @@ complexity. We accept that risk.
 ## 010: Button presses wait until the FSM uses them
 
 The FSM only runs once per frame, but a `pressed` pulse is one clock long. So the FSM keeps a
-`pending` bit per button: any press sets it, and the FSM's update reads and clears it. Reset wins if
-it is pending. A press can't be lost, even a very short one.
+`pending` bit per button: any press sets it, and the FSM's update reads and clears it. A press on
+the same clock as the clear stays pending for the next update. Reset wins if it is pending. Any
+press that gets through the debounce filter is never lost.

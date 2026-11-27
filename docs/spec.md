@@ -32,7 +32,7 @@ Values written as `TBD-n` are not decided yet; see section 4.
 | REQ-INP-02 | Each physical press of start or reset shall act exactly once, even with contact bounce. |
 | REQ-INP-03 | A press shall take effect within TBD-1 ms. |
 | REQ-INP-04 | Holding a button shall not repeat start or reset actions. |
-| REQ-INP-05 | A press shall never be lost, even if it is shorter than one frame. |
+| REQ-INP-05 | A start, reset or menu press held at least as long as the debounce time (TBD-1) shall never be lost, even if the game is busy when it arrives. |
 
 ### Paddles (PAD)
 
@@ -41,9 +41,10 @@ Values written as `TBD-n` are not decided yet; see section 4.
 | REQ-PAD-01 | Holding a paddle's up or down button shall move that paddle in that direction. |
 | REQ-PAD-02 | A paddle shall start slow when its button is first held and speed up the longer it is held, up to a maximum of TBD-2 px per frame. |
 | REQ-PAD-03 | Releasing the button shall stop the paddle and reset its speed to the slow start value. |
-| REQ-PAD-06 | Holding up and down together shall stop the paddle. Changing direction shall restart the ramp from the slow start value. |
 | REQ-PAD-04 | A paddle shall stop at the top and bottom of the field and never leave it. |
 | REQ-PAD-05 | Paddles shall be TBD-3 px tall and TBD-4 px wide, the left one near the left edge and the right one near the right edge. |
+| REQ-PAD-06 | Holding up and down together shall stop the paddle. Changing direction shall restart the ramp from the slow start value. |
+| REQ-PAD-07 | At the start of every match both paddles shall be at the vertical center. |
 
 ### Ball (BAL)
 
