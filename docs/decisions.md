@@ -63,3 +63,17 @@ gets is `right_is_wall` for practice. This keeps all game rules in one place.
 Each object (paddle, ball, net, digits, text) has its own small draw block that says "my pixel is
 on". A combiner picks one by priority, ball on top. Each block is easy to test alone. All draw paths
 must line up to the same clock as the syncs (see Pixel pipeline in arch.md).
+
+## 007: Update chain with start/done pulses
+
+Each frame runs in order: paddles, then ball, then FSM. Each block gets a `start` pulse and answers
+with a `done` pulse, and the next block starts on that `done`. This costs a little more logic than
+updating everyone on the same tick, but the ball always checks hits against this frame's paddles,
+and the order matches the golden model, so the RTL can be compared to it exactly.
+
+## 008: Sub-pixel position stays inside the ball
+
+The ball keeps its position and velocity with a fraction, so it can move at angles other than 45
+degrees. For example, dx = 1.0 and dy = 0.5 px per frame moves the drawn y once every two frames, an
+angle of atan(0.5) = 26.6 degrees. Only the whole pixel leaves the ball block, since nothing else
+needs the fraction.
