@@ -18,3 +18,12 @@
 *.bit
 *.bin
 *.mcs
+
+# Simulation outputs
+xsim.dir/
+*.backup.*
+sim_out/
+
+# Python
+__pycache__/
+*.pyc
