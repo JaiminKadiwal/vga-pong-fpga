@@ -1,5 +1,6 @@
 --Clocking module, everything runs on 25.175 MHz which is generated from 12 MHz clock
 --Wait until clock is stable and lock is high, lock passes through 2 FF for stability
+-- Ports and timing: docs/interfaces.md
 
 library IEEE;
 use IEEE.std_logic_1164.all;
