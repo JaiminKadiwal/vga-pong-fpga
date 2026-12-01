@@ -1,0 +1,3 @@
+-- cpu_player
+-- Fake up/down for the right paddle in vs computer mode. Uses the ball from the last frame.
+-- Ports and timing: docs/interfaces.md

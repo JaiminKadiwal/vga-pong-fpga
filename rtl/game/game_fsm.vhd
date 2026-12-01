@@ -1,0 +1,4 @@
+-- game_fsm
+-- Menu, difficulty menu, serve, play, game over. Keeps button presses pending
+-- until its update. Decides what each ball event means. Design doc first: docs/game_fsm.md.
+-- Ports and timing: docs/interfaces.md

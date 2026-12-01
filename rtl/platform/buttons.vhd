@@ -1,0 +1,4 @@
+-- buttons
+-- All 6 buttons: invert (active low in), sync, debounce, edge detect.
+-- Bit order: 0 P1 up, 1 P1 down, 2 P2 up, 3 P2 down, 4 start, 5 reset.
+-- Ports and timing: docs/interfaces.md

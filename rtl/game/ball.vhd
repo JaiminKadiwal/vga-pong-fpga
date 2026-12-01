@@ -1,0 +1,4 @@
+-- ball
+-- Fixed-point position and velocity, bounces, hit angle, speed steps.
+-- Reports events only. Design doc first: docs/ball.md (collision rules, number formats).
+-- Ports and timing: docs/interfaces.md

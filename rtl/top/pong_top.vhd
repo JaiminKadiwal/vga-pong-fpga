@@ -1,0 +1,4 @@
+-- pong_top
+-- Wiring only: connects all blocks, bundles game_state_t for the renderer,
+-- and picks P2 buttons or cpu_player for the right paddle by mode.
+-- Ports and timing: docs/interfaces.md

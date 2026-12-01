@@ -1,0 +1,4 @@
+-- paddle
+-- One paddle. Moves on start, ramps up while held, stops at the edges.
+-- vel = how far it actually moved this frame (0 when frozen or at an edge).
+-- Ports and timing: docs/interfaces.md

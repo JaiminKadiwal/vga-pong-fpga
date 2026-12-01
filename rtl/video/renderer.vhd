@@ -1,0 +1,4 @@
+-- renderer
+-- One draw block per object, combined by priority (ball on top).
+-- All paths delayed to the same clock as the syncs. Design doc first: docs/renderer.md.
+-- Ports and timing: docs/interfaces.md

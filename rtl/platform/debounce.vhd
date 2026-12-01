@@ -1,0 +1,4 @@
+-- debounce
+-- Saturating counter with hysteresis for one signal (from the Debounce mini lab).
+-- At 25.175 MHz, WIDTH = 20 gives 2^20 / 25.175 MHz = 41.7 ms.
+-- Ports and timing: docs/interfaces.md

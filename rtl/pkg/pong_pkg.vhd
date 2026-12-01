@@ -1,0 +1,4 @@
+-- pong_pkg
+-- Shared constants and types. One source of truth for both of us: agree before changing.
+-- Holds screen and object sizes, speeds, bus widths, and the records from docs/interfaces.md.
+-- Sizes and speeds are set by the golden model (spec section 4).
