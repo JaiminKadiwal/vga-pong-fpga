@@ -1,8 +1,10 @@
 # VGA Pong: requirements spec
 
-Version 0.3, 2026-12-04. Status: draft, open items listed at the end.
-Changes from 0.2: four buttons instead of six, a 2 x 2 hold menu, exit by holding all four buttons,
-one computer difficulty.
+Version 0.4, 2026-12-04. Status: draft, open items listed at the end.
+Changes from 0.3: constant paddle speed (no ramp), the ball keeps its incoming angle and the hit
+zone bends it, steepest angle 45 degrees, serve angle added as TBD-13.
+Changes from 0.2 to 0.3: four buttons instead of six, a 2 x 2 hold menu, exit by holding all four
+buttons, one computer difficulty.
 
 ## 1. Purpose
 
@@ -41,11 +43,11 @@ Values written as `TBD-n` are not decided yet; see section 4.
 | ID | Requirement |
 |---|---|
 | REQ-PAD-01 | Holding a paddle's up or down button shall move that paddle in that direction. |
-| REQ-PAD-02 | A paddle shall start slow when its button is first held and speed up the longer it is held, up to a maximum of 16 px per frame (decision 013). |
-| REQ-PAD-03 | Releasing the button shall stop the paddle and reset its speed to the slow start value. |
+| REQ-PAD-02 | A paddle shall move at a constant TBD-2 px per frame while its button is held. |
+| REQ-PAD-03 | Releasing the button shall stop the paddle. |
 | REQ-PAD-04 | A paddle shall stop at the top and bottom of the field and never leave it. |
 | REQ-PAD-05 | Paddles shall be TBD-3 px tall and TBD-4 px wide, the left one near the left edge and the right one near the right edge. |
-| REQ-PAD-06 | Holding up and down together shall stop the paddle. Changing direction shall restart the ramp from the slow start value. |
+| REQ-PAD-06 | Holding up and down together shall stop the paddle. |
 | REQ-PAD-07 | At the start of every match both paddles shall be at the vertical center. |
 
 ### Ball (BAL)
@@ -56,7 +58,7 @@ Values written as `TBD-n` are not decided yet; see section 4.
 | REQ-BAL-02 | The ball position shall update once per frame. |
 | REQ-BAL-03 | The ball shall bounce off the top and bottom edges of the field, keeping its horizontal direction. |
 | REQ-BAL-04 | When the ball hits a paddle it shall reverse horizontal direction. |
-| REQ-BAL-05 | The angle the ball leaves a paddle at shall depend on where it hits the paddle: near flat at the center, steeper toward the ends, with at least TBD-6 different angles. |
+| REQ-BAL-05 | The angle the ball leaves a paddle at shall depend on where it hits the paddle: the center bends it a little, the ends bend it most (up at the top end, down at the bottom end), with TBD-6 different bends. The angle it came in at is kept and bent, not thrown away. |
 | REQ-BAL-06 | A paddle moving at the moment of the hit shall push the ball's angle further in the paddle's direction of motion. |
 | REQ-BAL-07 | The ball shall not travel only at 0 or 45 degrees; angles between them shall occur in normal play. |
 | REQ-BAL-08 | Every 5 paddle hits in a rally, the ball speed shall increase by one step. |
@@ -126,13 +128,14 @@ Values written as `TBD-n` are not decided yet; see section 4.
 | ID | Question | Notes |
 |---|---|---|
 | TBD-1 | Max button response time | Debounce filter time sets the floor; about 50 ms feels instant. |
-| TBD-2 | Paddle max speed, and how fast it ramps up | Decided: 1, 2, 4, 8, 16 px per frame, 8 frames each (decision 013). |
+| TBD-2 | Paddle speed | Decided: constant 8 px per frame (decision 014). |
 | TBD-3, TBD-4 | Paddle height and width | Decided: 112 x 12 px (ball.md). |
 | TBD-5 | Ball size | Decided: 8 px (ball.md). |
-| TBD-6 | Number of distinct leave angles | Decided: 8 zones, up to 60 degrees, plus the paddle nudge (ball.md). |
+| TBD-6 | Number of distinct bends, and the steepest angle | Decided: 8 zones, steepest angle 45 degrees, plus the paddle nudge (ball.md, decision 015). |
 | TBD-7 | Start speed, step sizes, max ball speed | Decided: 4, 6, 7.5, 8.5, 9.25, 9.75, 10 px/frame horizontal (ball.md). Max 10 is under the 12 px paddle width, so REQ-BAL-10 holds. |
 | TBD-8 | Pause before a serve | |
 | TBD-9 | Direction of the first serve of a match | For example, toward P1, or random. |
 | TBD-10 | Digit height | |
 | TBD-11 | Max time from power-up to menu | Flash load time is the main part. |
 | TBD-12 | Hold time for menu and exit actions | About 1 s (60 frames). Long enough that it never happens by accident in a rally. |
+| TBD-13 | Ball angle at a serve | The playtest uses a small angle (about 9 degrees), alternating up and down. |

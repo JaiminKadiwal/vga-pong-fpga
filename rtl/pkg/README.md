@@ -30,9 +30,8 @@ Positions are the top-left pixel of the object.
 | Right paddle x | 612 (face at 611) | ball.md Sizes |
 | Start y (center) | 184 | ball.md Sizes |
 | y range | 0 to 368 (480 - 112) | ball.md Sizes |
-| Speeds while held | 1, 2, 4, 8, 16 px/frame (double every step) | decision 013 |
-| Frames per speed step | 8 | decision 013 |
-| `max_speed` for players | 16 | decision 013 |
+| Speed while held | 8 px/frame, constant | decision 014 |
+| `max_speed` for players | 8 | decision 014 |
 | `max_speed` for the computer | TBD | decision 012 |
 | Computer extra reaction delay | TBD frames | decision 012 |
 
@@ -51,7 +50,9 @@ Positions are the top-left pixel of the object.
 | Hits per speed level | 5 | ball.md Speed steps |
 | Levels | 0 to 6 | ball.md Speed steps |
 | dx per level (raw, 1/16 px) | 64, 96, 120, 136, 148, 156, 160 | ball.md Speed steps |
-| dy table (raw, 7 levels x 4 angles) | the table in ball.md | ball.md Speed steps |
+| Zone dy table (raw, 7 levels x 4 angles, up to 45 deg) | the table in ball.md (last column = dx) | ball.md Speed steps |
+| Hit rule | dy_in + zone_dy / 2 + nudge, clamp to +- dx | ball.md Hit angle, decision 015 |
+| Paddle nudge | vel / 8 px, raw `dy` + (`vel` shifted left by 1) | ball.md Nudge |
 | Zone starts (hit offset) | 0, 15, 30, 45, 59, 74, 89, 104 (offset runs 0 to 118) | ball.md Hit angle |
 
 ### Game
@@ -63,6 +64,7 @@ Positions are the top-left pixel of the object.
 | Score display limit | 99 | spec REQ-MOD-03 |
 | Serve pause | TBD-8 | spec section 4 |
 | First serve direction | TBD-9 | spec section 4 |
+| Serve angle | TBD-13 | spec section 4 |
 
 ### Types and records
 
@@ -75,8 +77,8 @@ All in [docs/interfaces.md](../../docs/interfaces.md), section "Records in pong_
 |---|---|---|
 | Paddle y, ball y (ports) | unsigned(8 downto 0) | interfaces.md Conventions |
 | Ball x (port) | signed(10 downto 0) | interfaces.md Conventions |
-| `max_speed` | unsigned(4 downto 0) | decision 013 |
-| `vel` | signed(5 downto 0) | decision 013 |
+| `max_speed` | unsigned(3 downto 0) | decision 014 |
+| `vel` | signed(4 downto 0) | decision 014 |
 | Scores | unsigned(6 downto 0) | interfaces.md Records |
 | Buttons `held` | std_logic_vector(3 downto 0), bit 0 = P1 up, 1 = P1 down, 2 = P2 up, 3 = P2 down | interfaces.md |
 

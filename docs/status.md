@@ -11,7 +11,7 @@ saying what the block does; ports for each block are in [interfaces.md](interfac
 | vga_timing | `rtl/video/vga_timing.vhd` | Done | | Jaimin |
 | debounce | `rtl/platform/debounce.vhd` | Done | | Jaimin |
 | buttons | `rtl/platform/buttons.vhd` | Done | | Jaimin |
-| paddle | `rtl/game/paddle.vhd` | Empty | Speed rule decided (013), RTL next | |
+| paddle | `rtl/game/paddle.vhd` | Empty | Constant 8 px per frame (014), RTL next | |
 | cpu_player | `rtl/game/cpu_player.vhd` | Empty | Delay and speed cap numbers (one difficulty) | |
 | ball | `rtl/game/ball.vhd` | Empty | Design done in `docs/ball.md` | |
 | game_fsm | `rtl/game/game_fsm.vhd` | Empty | `docs/game_fsm.md`: state diagram | |

@@ -50,7 +50,7 @@ gives a fixed time step of 16.68 ms (59.94 Hz), so speeds are just pixels per fr
 ## 004: Computer paddle uses fake buttons
 
 The computer doesn't move its paddle directly. It makes up/down signals and feeds them into the
-same paddle block the humans use, so ramp-up and edge limits come for free. Its difficulty is just
+same paddle block the humans use, so the speed and edge limits come for free. Its difficulty is just
 the paddle's `max_speed` and how many frames late the computer sees the ball, both fixed (see 012).
 
 ## 005: Ball reports events, FSM decides
@@ -137,6 +137,8 @@ in `pong_pkg`, tuned so a human can win.
 
 ## 013: Paddle speed doubles every 8 frames
 
+**Replaced by 014.** The paddle now moves at a constant speed. Kept here so the history makes sense.
+
 While a button is held, the paddle moves 1 px per frame for 8 frames, then 2, then 4, then 8, then
 16, which is the top speed. Each speed lasts 8 frames. Releasing the button, holding up and down
 together, or changing direction drops the speed back to 1.
@@ -167,3 +169,57 @@ The computer player uses the same rule with a lower `max_speed`.
 
 Widths that follow: `max_speed` is `unsigned(4 downto 0)` (up to 16) and `vel` is
 `signed(5 downto 0)` (-16 to +16).
+
+## 014: Constant paddle speed, 8 px per frame
+
+While a button is held the paddle moves 8 px per frame. Releasing it, or holding up and down
+together, stops it. There is no ramp.
+
+We played the ramp from 013 in a browser playtest that follows these docs exactly, and it felt
+wrong. A bot test (human-like reaction time and aim errors, about 1,200 rallies per setting) showed
+why:
+- Rally length was the same with the ramp and with any constant speed from 5 to 8 (about 37 to
+  40 hits). Missed balls come from aim errors, not paddle speed.
+- The ramp made corrections harder: every change of direction dropped back to 1 px per frame, and
+  the bots needed 60% more corrections per hit.
+- At a constant 10 the paddle overshoots its target and wobbles.
+
+8 px per frame crosses the 368 px field in 46 frames. The fastest ball crosses in about 58, so a
+player has about 12 frames (0.2 s) to react, even in the worst case. A one frame tap moves 8 px,
+about half a hit zone.
+
+In hardware the paddle no longer needs a speed register or a step counter: it adds or subtracts
+`min(8, max_speed)` and stops at the edges. The computer player uses the same block with a lower
+`max_speed`.
+
+Widths that follow: `max_speed` is `unsigned(3 downto 0)` (1 to 8) and `vel` is
+`signed(4 downto 0)` (-8 to +8).
+
+## 015: The ball keeps its angle, the hit zone bends it, 45 degrees max
+
+Two changes to the paddle hit in ball.md, both found in the playtest.
+
+**Keep the incoming angle.** Before, the hit zone alone set the new angle and threw away how the ball
+came in. A hit near the top of the paddle always left at the steepest angle up, even with the paddle
+already near the top wall, so the ball hit the wall a few frames later and came straight back down.
+In the bot test 11% of all hits hit a wall within 3 frames, and 21% went back the way they came
+vertically and steeper. Now the ball bounces like a real ball (dy stays, dx flips) and the zone adds
+a bend:
+
+```
+dy_new = dy_in + zone_dy / 2 + nudge, then clamp to +- dx
+```
+
+Together with the 45 degree limit below, that cut the hits into a nearby wall to about 5% and the
+steeper reversals to about 5%. Where the ball
+hits the paddle still changes the angle, which is what the requirement asks for.
+
+**45 degrees instead of 60.** The ball's speed is its horizontal speed, so the crossing time stays
+fair. But the vertical part comes on top of that. At 60 degrees the ball covers 2 times as much
+screen per frame, and at the top level it jumped about 20 px per frame (2.5 times its own size), which
+looked like a sudden speed-up. At 45 degrees the steepest shot is 1.4 times faster on screen and moves
+at most 10 px per frame vertically. It also makes the clamp simpler: at 45 degrees the steepest dy is
+equal to dx, so the limit is just `+- dx`.
+
+Known side effect: about 1 in 8 hits ends at the 45 degree clamp. All the angles between 0 and 45
+still happen in normal play.

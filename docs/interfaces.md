@@ -87,11 +87,11 @@ In `pong_top` the output is the signal `held`.
 |---|---|---|---|
 | `start` | in | std_logic | Pulse, `frame_tick` |
 | `freeze` | in | std_logic | Level. 1 = don't move. |
-| `recenter` | in | std_logic | Pulse. Latched until the next update, which puts the paddle at the vertical center with its ramp reset. Wins over `freeze`. |
+| `recenter` | in | std_logic | Pulse. Latched until the next update, which puts the paddle at the vertical center. Wins over `freeze`. |
 | `up`, `down` | in | std_logic | Level, from `held` or `cpu_player`. Both 1 = stop. |
-| `max_speed` | in | unsigned(4 downto 0) | Level. Speed cap in px per frame, 1 to 16. 16 for players. |
+| `max_speed` | in | unsigned(3 downto 0) | Level. Speed cap in px per frame, 1 to 8. The paddle moves `min(8, max_speed)`. 8 for players. |
 | `y` | out | unsigned(8 downto 0) | Top of the paddle |
-| `vel` | out | signed(5 downto 0) | How far the paddle actually moved this frame, after stopping at the edge. + is down. 0 when frozen or stopped at an edge. The ball uses it for the nudge. |
+| `vel` | out | signed(4 downto 0) | How far the paddle actually moved this frame, after stopping at the edge. + is down. 0 when frozen or stopped at an edge. The ball uses it for the nudge. |
 | `done` | out | std_logic | Pulse when `y` and `vel` are updated |
 
 ### cpu_player
@@ -117,7 +117,7 @@ vs computer mode. `max_speed` comes from the mode too.
 | `serve_dir` | in | std_logic | Level. 0 = toward left, 1 = toward right. |
 | `right_is_wall` | in | std_logic | Level. 1 in practice mode. |
 | `paddle_l_y`, `paddle_r_y` | in | unsigned(8 downto 0) | This frame's paddle positions |
-| `paddle_l_vel`, `paddle_r_vel` | in | signed(5 downto 0) | This frame's paddle movement |
+| `paddle_l_vel`, `paddle_r_vel` | in | signed(4 downto 0) | This frame's paddle movement |
 | `x` | out | signed(10 downto 0) | Whole pixel only |
 | `y` | out | unsigned(8 downto 0) | Whole pixel only |
 | `events` | out | `ball_events_t` | Valid only on the clock `done` is high |
@@ -150,7 +150,9 @@ Button holds (decision 011):
   `HOLD_FRAMES` updates in a row (60, about 1 s). If the pattern changes, the count starts over.
 - In MENU and WINNER only a pattern with exactly one button acts. In GAME only all four acts (exit).
   Every other pattern does nothing.
-- After any action, nothing acts again until `held` is all zeros.
+- After any action, nothing acts again until `held` is all zeros. Entering WINNER counts as an
+  action too: players are usually still holding a button when the last point is scored, and
+  without this the winner screen would be dismissed at once.
 - No press can be missed: a debounced press lasts at least 42 ms, longer than one frame (16.7 ms),
   and a hold is 60 frames anyway. The paddles read `held` the same way, every frame.
 

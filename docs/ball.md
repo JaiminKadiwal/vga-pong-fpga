@@ -38,13 +38,13 @@ The top speed must stay at or below the paddle width (12 px) so the ball can't s
 between two frames.
 
 Note for the paddle: at top speed the ball crosses in under 1 s, so the paddle has to cover the
-screen height faster than that. It does: 48 frames worst case (decision 013).
+screen height faster than that. It does: 46 frames worst case at 8 px per frame (decision 014).
 
 ### Fixed point
 
 Position and velocity keep 4 fraction bits, so the smallest step is 1/16 = 0.0625 px per frame.
 At the start speed of 4 that allows angles about 0.9 degrees apart, finer than anyone can see. The
-ball adds the velocity to the position every frame, the same way the lab03c accumulator added its
+ball adds the velocity to the position every frame, the same way a phase accumulator adds its
 increment every clock, and only the whole-pixel part leaves the block (decision 008).
 
 | Value | Type | Range | Whole bits . fraction bits |
@@ -130,66 +130,70 @@ The ball raises the out event once, then stops and waits for `serve` (interfaces
 
 ## Hit angle
 
-Where the ball lands on the paddle sets the new angle: flat near the center, steep near the ends.
-8 zones, steepest angle 60 degrees, spaced evenly. There is no dead-flat zone, so the ball always
-leaves a paddle with some slope (REQ-BAL-05, REQ-BAL-07).
+The ball bounces off a paddle like a real ball: `dx` flips and `dy` keeps its value. Then where it
+lands on the paddle bends it: the top part bends it up, the bottom part bends it down, the ends bend
+it most. The steepest angle is 45 degrees (decision 015). Because the zone only bends the ball, a
+ball that comes in steep stays steep unless the player hits it with the other end of the paddle.
 
 The hit offset is `y + 7 - paddle_y`, from 0 (ball just touching the paddle's top) to 118 (ball's
-top on the paddle's last row). It is found with compares, no division:
+top on the paddle's last row). It is found with compares, no division. Each zone has a bend angle,
+8 zones evenly spaced up to 45 degrees, no dead-flat zone:
 
-| Zone | Offset | Angle | Direction | tan(angle) = dy / dx |
+| Zone | Offset | Bend angle | Direction | tan(angle) |
 |---|---|---|---|---|
-| 0 | 0 to 14 | 60.0 | up | 1.732 |
-| 1 | 15 to 29 | 42.9 | up | 0.927 |
-| 2 | 30 to 44 | 25.7 | up | 0.482 |
-| 3 | 45 to 58 | 8.6 | up | 0.151 |
-| 4 | 59 to 73 | 8.6 | down | 0.151 |
-| 5 | 74 to 88 | 25.7 | down | 0.482 |
-| 6 | 89 to 103 | 42.9 | down | 0.927 |
-| 7 | 104 to 118 | 60.0 | down | 1.732 |
+| 0 | 0 to 14 | 45.0 | up | 1.000 |
+| 1 | 15 to 29 | 32.1 | up | 0.628 |
+| 2 | 30 to 44 | 19.3 | up | 0.350 |
+| 3 | 45 to 58 | 6.4 | up | 0.113 |
+| 4 | 59 to 73 | 6.4 | down | 0.113 |
+| 5 | 74 to 88 | 19.3 | down | 0.350 |
+| 6 | 89 to 103 | 32.1 | down | 0.628 |
+| 7 | 104 to 118 | 45.0 | down | 1.000 |
 
-The speed is the horizontal speed `dx`, so the crossing time never depends on the angle. The angle
-only sets `dy = dx x tan(angle)`, with the sign from the direction (up = negative). A steep shot
-moves faster overall, not slower across.
+`zone_dy = dx x tan(angle)`, with the sign from the direction (up = negative). It comes from the
+table in Speed steps, so there is no multiplier. The new dy is:
 
-**Width check.** At the top speed of 10, zone 0 and 7 give `dy = 17.3`, which doesn't fit the
-5 . 4 velocity format (max 15.9375). So `dy` gets one more whole bit: **signed 10 bits, 6 . 4, -32
-to 31.9375 px/frame**. `dx` stays 9 bits.
+```
+dy_new = dy_in + zone_dy / 2 + nudge,   then clamp to +- dx
+```
+
+- `dy_in` is the ball's dy as it arrives (after this frame's wall bounce, if any).
+- `zone_dy / 2` is an arithmetic shift right by 1 of the table value.
+- The nudge is below.
+- The clamp is `+- dx` at the new level: at 45 degrees dy and dx are equal, so 45 is the hard limit.
+
+The speed is the horizontal speed `dx`, so the crossing time never depends on the angle.
+
+**Width check.** Before the clamp, the sum can reach 160 + 80 + 16 = 256 raw (16 px per frame), which
+doesn't fit the 5 . 4 format (max 15.9375). So `dy` is **signed 10 bits, 6 . 4**. After the clamp it
+is never more than 10 px per frame.
 
 ### Nudge from a moving paddle
 
 A paddle moving at the moment of the hit pushes the ball further its way (REQ-BAL-06). The paddle's
-`vel` (how far it moved this frame, + is down) is added to the table's dy:
+`vel` (how far it moved this frame, + is down) adds:
 
 ```
-dy_new = dy_table + vel / 4
+nudge = vel / 8
 ```
 
 **Watch the units.** `vel` is in whole pixels, but `dy` is stored in 1/16 px (4 fraction bits). So
-vel / 4 px is `vel x 16 / 4 = vel x 4` in `dy`'s raw units: widen `vel` to 10 bits signed and shift
-it **left** by 2. No multiplier, and nothing is rounded away. (Shifting right by 2 would treat `vel`
-as if it already had fraction bits and make the nudge 16 times too small.) The biggest nudge is
-16 / 4 = 4 px per frame (raw 64).
+vel / 8 px is `vel x 16 / 8 = vel x 2` in `dy`'s raw units: widen `vel` to 10 bits signed and shift
+it **left** by 1. No multiplier, and nothing is rounded away. (Shifting right by 3 would treat `vel`
+as if it already had fraction bits and make the nudge 16 times too small.)
 
 `vel` and `dy` both count + as down, so the signs line up. A paddle stopped at an edge reports
 `vel = 0`, so it adds nothing.
 
-Then clamp: `dy_new` is limited to `+- dx x 1.732`, the zone 0 and 7 value at the current speed,
-which the angle table already computes. So 60 degrees stays the hard limit with or without a nudge,
-and `dy` can never overflow.
+The paddle moves at a constant 8 px per frame (decision 014), so `vel` is -8, 0 or +8 and the nudge
+is always 1 px per frame (raw 16) when the paddle moves:
 
-How strong it feels. The paddle speed doubles while held (1, 2, 4, 8, 16, decision 013), so the
-nudge depends on how long the button has been held:
+| Ball speed | Extra angle from the nudge alone |
+|---|---|
+| Start, dx = 4 | about 14 degrees |
+| Top, dx = 10 | about 6 degrees |
 
-| Paddle `vel` | Nudge (`vel / 4`) | Extra angle at start speed, dx = 4 | Extra angle at top speed, dx = 10 |
-|---|---|---|---|
-| 1 (just pressed) | 0.25 px | about 4 degrees | about 1 degree |
-| 4 | 1 px | about 14 degrees | about 6 degrees |
-| 16 (top speed) | 4 px | about 45 degrees | about 22 degrees |
-
-The nudge matters most early in a rally and less as the ball speeds up. A paddle at full speed can
-push a slow ball to the 60 degree clamp on its own. That is allowed, the clamp keeps it safe. If it
-feels too strong on the board, change the shift (vel / 8 is shift left by 1).
+The nudge matters most early in a rally and less as the ball speeds up.
 
 ## Speed steps
 
@@ -200,28 +204,29 @@ and stop at 10 (REQ-BAL-09). A serve always starts back at level 0 with the hit 
 The ball keeps two small counters: hits since the last level-up (0 to 4) and the level (0 to 6,
 stops at 6). No division by 5 is needed.
 
-All `dy` values are worked out ahead of time and stored as a constant table in `pong_pkg`, so the
-RTL has no multiplier. Values are in 1/16 px per frame (the raw 4-fraction-bit number), with the
-px/frame value in brackets. Sign: up is negative.
+All zone `dy` values are worked out ahead of time and stored as a constant table in `pong_pkg`, so
+the RTL has no multiplier. Values are in 1/16 px per frame (the raw 4-fraction-bit number), with the
+px/frame value in brackets. Sign: up is negative. The ball uses half of each value (shift right by 1).
 
-| Level | After hits | dx | Zones 3, 4 (8.6 deg) | Zones 2, 5 (25.7 deg) | Zones 1, 6 (42.9 deg) | Zones 0, 7 (60 deg) |
+| Level | After hits | dx | Zones 3, 4 (6.4 deg) | Zones 2, 5 (19.3 deg) | Zones 1, 6 (32.1 deg) | Zones 0, 7 (45 deg) |
 |---|---|---|---|---|---|---|
-| 0 | serve | 64 (4) | 10 (0.625) | 31 (1.9375) | 59 (3.6875) | 111 (6.9375) |
-| 1 | 5 | 96 (6) | 14 (0.875) | 46 (2.875) | 89 (5.5625) | 166 (10.375) |
-| 2 | 10 | 120 (7.5) | 18 (1.125) | 58 (3.625) | 111 (6.9375) | 208 (13.0) |
-| 3 | 15 | 136 (8.5) | 20 (1.25) | 65 (4.0625) | 126 (7.875) | 236 (14.75) |
-| 4 | 20 | 148 (9.25) | 22 (1.375) | 71 (4.4375) | 137 (8.5625) | 256 (16.0) |
-| 5 | 25 | 156 (9.75) | 24 (1.5) | 75 (4.6875) | 145 (9.0625) | 270 (16.875) |
-| 6 | 30 | 160 (10) | 24 (1.5) | 77 (4.8125) | 148 (9.25) | 277 (17.3125) |
+| 0 | serve | 64 (4) | 7 (0.4375) | 22 (1.375) | 40 (2.5) | 64 (4) |
+| 1 | 5 | 96 (6) | 11 (0.6875) | 34 (2.125) | 60 (3.75) | 96 (6) |
+| 2 | 10 | 120 (7.5) | 14 (0.875) | 42 (2.625) | 75 (4.6875) | 120 (7.5) |
+| 3 | 15 | 136 (8.5) | 15 (0.9375) | 48 (3.0) | 85 (5.3125) | 136 (8.5) |
+| 4 | 20 | 148 (9.25) | 17 (1.0625) | 52 (3.25) | 93 (5.8125) | 148 (9.25) |
+| 5 | 25 | 156 (9.75) | 18 (1.125) | 55 (3.4375) | 98 (6.125) | 156 (9.75) |
+| 6 | 30 | 160 (10) | 18 (1.125) | 56 (3.5) | 101 (6.3125) | 160 (10) |
 
-The last column is also the nudge clamp for that level. The biggest value, 277, fits the 10-bit
-signed `dy` (max 511).
+The last column equals dx, which is also the clamp for that level.
 
 ## On a paddle hit, all together
 
 1. Snap x to the face (28 or 604) and flip the sign of `dx`.
 2. Count the hit. Every 5th hit raises the level (up to 6), and `dx` takes the level's value.
 3. Find the zone from `y + 7 - paddle_y`.
-4. `dy` = the table value for this level and zone, with the zone's sign.
-5. Add the nudge `vel / 4`, then clamp to the level's 60 degree value.
-6. Raise `paddle_hit`.
+4. `dy = dy_in + zone_dy / 2`, with the table value for this level and zone, signed by the zone
+   (shift right by 1).
+5. Add the nudge `vel / 8` (raw: `vel` shifted left by 1).
+6. Clamp to `+- dx` (45 degrees).
+7. Raise `paddle_hit`.
