@@ -1,6 +1,8 @@
 # VGA Pong: requirements spec
 
-Version 0.2, 2026-11-27. Status: draft, open items listed at the end.
+Version 0.3, 2026-12-04. Status: draft, open items listed at the end.
+Changes from 0.2: four buttons instead of six, a 2 x 2 hold menu, exit by holding all four buttons,
+one computer difficulty.
 
 ## 1. Purpose
 
@@ -28,11 +30,11 @@ Values written as `TBD-n` are not decided yet; see section 4.
 
 | ID | Requirement |
 |---|---|
-| REQ-INP-01 | The game shall use six external push buttons: P1 up, P1 down, P2 up, P2 down, start, reset. The board's own two buttons are not used. |
-| REQ-INP-02 | Each physical press of start or reset shall act exactly once, even with contact bounce. |
-| REQ-INP-03 | A press shall take effect within TBD-1 ms. |
-| REQ-INP-04 | Holding a button shall not repeat start or reset actions. |
-| REQ-INP-05 | A start, reset or menu press held at least as long as the debounce time (TBD-1) shall never be lost, even if the game is busy when it arrives. |
+| REQ-INP-01 | The game shall use four external push buttons: P1 up, P1 down, P2 up, P2 down. The board's own two buttons are not used. |
+| REQ-INP-02 | Menu and exit actions shall happen only after their button or buttons have been held without change for TBD-12 (about 1 s), and only once per hold, even with contact bounce. |
+| REQ-INP-03 | A paddle button shall start moving its paddle within TBD-1 ms. |
+| REQ-INP-04 | After any menu or exit action, the game shall ignore menu and exit input until all four buttons are released. |
+| REQ-INP-05 | A press held at least as long as the debounce time (TBD-1) shall never be lost, even if the game is busy when it arrives. |
 
 ### Paddles (PAD)
 
@@ -66,13 +68,13 @@ Values written as `TBD-n` are not decided yet; see section 4.
 
 | ID | Requirement |
 |---|---|
-| REQ-GAM-01 | At power-up and after reset the game shall show a menu with three modes: 2 player, practice, vs computer. |
-| REQ-GAM-02 | In the menu, P1 up and P1 down shall move a highlight between modes, and start shall begin the highlighted mode. |
-| REQ-GAM-03 | Choosing vs computer shall open a second menu with easy and hard, picked with P1 up, P1 down and start. |
+| REQ-GAM-01 | At power-up and after an exit the game shall show a menu with four labels in a 2 x 2 grid, laid out like the buttons: PRACTICE top left (P1 up), VS COMPUTER bottom left (P1 down), 2 PLAYER top right (P2 up), START bottom right (P2 down). |
+| REQ-GAM-02 | In the menu, holding one button for TBD-12 shall act on its label: a mode label becomes highlighted, and START begins the highlighted mode. 2 PLAYER is highlighted at power-up. |
+| REQ-GAM-03 | In the menu, holding two or more buttons at the same time shall do nothing. |
 | REQ-GAM-04 | Each rally shall start with the ball in the center, still for TBD-8 s, then moving toward the player who lost the last point. Paddles may move during this pause. |
 | REQ-GAM-05 | The first serve of a match shall go toward TBD-9. |
 | REQ-GAM-06 | A point shall be scored when the ball passes fully beyond a paddle's edge of the screen. |
-| REQ-GAM-07 | Pressing reset at any time shall end the match and return to the menu. |
+| REQ-GAM-07 | Holding all four buttons together for TBD-12 during play, in any mode, shall end the match and return to the menu. |
 | REQ-GAM-08 | In 1-player modes the human shall always play the left paddle with the P1 buttons. |
 
 ### Modes (MOD)
@@ -82,9 +84,9 @@ Values written as `TBD-n` are not decided yet; see section 4.
 | REQ-MOD-01 | 2 player: each player controls one paddle; the first to 7 points wins. |
 | REQ-MOD-02 | Practice: the right side shall be a full-height wall that the ball bounces off. Every serve goes toward the left paddle. Wall hits do not count toward speed steps. |
 | REQ-MOD-03 | Practice: the score shall count paddle hits in the current rally, reset to 0 on a miss, and the best rally since entering practice shall also be shown. Both stop at 99. |
-| REQ-MOD-04 | Practice: the game shall continue until reset (no game over). |
+| REQ-MOD-04 | Practice: the game shall continue until the player exits (REQ-GAM-07). There is no game over. |
 | REQ-MOD-05 | Vs computer: the computer shall move the right paddle to follow the ball, with a capped paddle speed so the human can win. |
-| REQ-MOD-06 | Vs computer: hard shall have a higher speed cap and react sooner than easy. |
+| REQ-MOD-06 | Vs computer: there shall be one difficulty, with a fixed speed cap and reaction delay. |
 | REQ-MOD-07 | Vs computer: the first to 7 points wins. |
 
 ### Score and game over (SCR)
@@ -95,7 +97,7 @@ Values written as `TBD-n` are not decided yet; see section 4.
 | REQ-SCR-02 | Score digits shall be at least TBD-10 px tall and readable from 2 m. |
 | REQ-SCR-03 | The score shown shall update within one frame of a point. |
 | REQ-SCR-04 | When a player reaches 7 points the game shall show a winner screen naming the winner and the final score. No more points are scored after that. |
-| REQ-SCR-05 | On the winner screen, start shall return to the menu. |
+| REQ-SCR-05 | On the winner screen, holding any one button for TBD-12 shall return to the menu. |
 
 ### System (SYS)
 
@@ -117,6 +119,7 @@ Values written as `TBD-n` are not decided yet; see section 4.
 | OUT-05 | Neural network opponent (optional extension; it would only replace the vs computer logic). |
 | OUT-06 | Colors other than white on black. |
 | OUT-07 | Choosing sides in 1-player modes. |
+| OUT-08 | Difficulty levels for vs computer. |
 
 ## 4. Open items
 
@@ -132,3 +135,4 @@ Values written as `TBD-n` are not decided yet; see section 4.
 | TBD-9 | Direction of the first serve of a match | For example, toward P1, or random. |
 | TBD-10 | Digit height | |
 | TBD-11 | Max time from power-up to menu | Flash load time is the main part. |
+| TBD-12 | Hold time for menu and exit actions | About 1 s (60 frames). Long enough that it never happens by accident in a rally. |

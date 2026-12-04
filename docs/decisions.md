@@ -19,15 +19,16 @@ Cost: the debounce counter needs one more bit, since buttons are sampled at 25 M
 
 ## 002: Reset and power-up
 
-The reset button is a game action, not a hardware reset. From any state it sends the game back to
-the menu, and the menu clears scores, ball, speed and rally count. VGA timing and the button filters
+There is no reset button. Exit is a game action, not a hardware reset: holding all four buttons
+for about 1 s during play sends the game back to the menu (see 011), and the menu clears scores,
+ball, speed and rally count. VGA timing and the button filters
 never reset, so the monitor never loses sync.
 
 At power-up, registers get their start values from the bitstream (game state starts at MENU,
 counters at 0). No reset signal is needed for that.
 
 The game logic waits for the MMCM `LOCKED` signal before it starts, so it never runs on an unstable
-clock. This matters because the game boots from flash with nobody there to press reset.
+clock. This matters because the game boots from flash with nobody there to press anything.
 
 ## 003: Update once per frame
 
@@ -49,8 +50,8 @@ gives a fixed time step of 16.68 ms (59.94 Hz), so speeds are just pixels per fr
 ## 004: Computer paddle uses fake buttons
 
 The computer doesn't move its paddle directly. It makes up/down signals and feeds them into the
-same paddle block the humans use, so ramp-up and edge limits come for free. Easy and hard only change
-the paddle's `max_speed` and how many frames late the computer sees the ball.
+same paddle block the humans use, so ramp-up and edge limits come for free. Its difficulty is just
+the paddle's `max_speed` and how many frames late the computer sees the ball, both fixed (see 012).
 
 ## 005: Ball reports events, FSM decides
 
@@ -87,7 +88,49 @@ complexity. We accept that risk.
 
 ## 010: Button presses wait until the FSM uses them
 
+**Replaced by 011.** There are no start or reset buttons and no `pressed` pulses anymore. Kept here
+so the history makes sense.
+
 The FSM only runs once per frame, but a `pressed` pulse is one clock long. So the FSM keeps a
 `pending` bit per button: any press sets it, and the FSM's update reads and clears it. A press on
 the same clock as the clear stays pending for the next update. Reset wins if it is pending. Any
 press that gets through the debounce filter is never lost.
+
+## 011: Four buttons and a hold menu
+
+Each controller only has two buttons, up and down. So there is no start or reset button, and
+everything else is done by holding buttons:
+
+```
+┌──────────────┬──────────────┐
+│  PRACTICE    │  2 PLAYER    │    P1 up   (bit 0)    P2 up   (bit 2)
+├──────────────┼──────────────┤
+│  VS COMPUTER │  START       │    P1 down (bit 1)    P2 down (bit 3)
+└──────────────┴──────────────┘
+```
+
+- The menu is a 2 x 2 grid laid out like the buttons: left controller is the left column, up is
+  the top row. Holding one button for about 1 s picks a mode, or starts the game on START.
+  2 PLAYER is picked at power-up, so START always has something to start.
+- Holding all four buttons for about 1 s during play exits to the menu. While all four are held,
+  both paddles stay still, since up and down together means stop.
+- On the winner screen, holding any one button for about 1 s goes back to the menu.
+
+Three rules make this safe:
+- **Only a pattern that stays the same counts.** The FSM counts frames while `held` doesn't change
+  and acts at 60 (about 1 s). If the pattern changes, the count starts over.
+- **Only one button counts in the menu.** Holding two or more there does nothing.
+- **After any action, wait for all four to be released.** Without this, leaving a match with all
+  four held would land in the menu with START still held, and a new game would start a second later.
+
+Why holds instead of presses: with no start button, short presses would need a scrolling highlight
+plus some way to confirm, and the confirm gesture would bump the highlight on its way down. A hold
+on a fixed cell has neither problem, and 1 s is long enough that it never happens by accident in a
+rally. It also means the FSM only needs the `held` level and one frame counter, so `buttons` has no
+edge detect and the pending register from 010 is gone.
+
+## 012: One computer difficulty
+
+Vs computer has one difficulty. A second level would need a second menu screen, and with only four
+buttons there is no clean way to pick it. The computer's delay and `max_speed` are fixed constants
+in `pong_pkg`, tuned so a human can win.

@@ -32,24 +32,22 @@ frame_tick ─▶ cpu_player, paddle L, paddle R ─▶ paddle_done ─▶ ball 
   paddle L's `done`. The testbench checks that paddle R's `done` comes on the same clock.
 - `cpu_player` and the paddles start on the same pulse, so the paddle uses the CPU's command from
   the previous frame. With the CPU looking at last frame's ball, its reaction is 2 frames behind,
-  plus whatever extra delay `level` adds. The CPU's first command after power-up is neither up nor
+  plus its fixed extra delay (decision 012). The CPU's first command after power-up is neither up nor
   down.
 - Budget: the whole chain must finish within 36,000 clocks (decision 003). Each block should stay
   under 1,000.
 
 ## Button bit order and wiring
 
-All six buttons are external, active low, with the FPGA's internal pull-up on each pin (pressed = 0).
+All four buttons are external, active low, with the FPGA's internal pull-up on each pin (pressed = 0).
 The board's own two buttons are not used.
 
-| Bit | Button |
-|---|---|
-| 0 | P1 up |
-| 1 | P1 down |
-| 2 | P2 up |
-| 3 | P2 down |
-| 4 | start |
-| 5 | reset |
+| Bit | Button | Menu cell (decision 011) |
+|---|---|---|
+| 0 | P1 up | PRACTICE, top left |
+| 1 | P1 down | VS COMPUTER, bottom left |
+| 2 | P2 up | 2 PLAYER, top right |
+| 3 | P2 down | START, bottom right |
 
 ## Blocks
 
@@ -65,11 +63,11 @@ The board's own two buttons are not used.
 
 | Port | Dir | Type | Meaning |
 |---|---|---|---|
-| `btn_n` | in | std_logic_vector(5 downto 0) | Raw buttons, active low, bit order above |
-| `held` | out | std_logic_vector(5 downto 0) | Level. 1 while the debounced button is pressed. |
-| `pressed` | out | std_logic_vector(5 downto 0) | Pulse on each new press |
+| `btn_i` | in | std_logic_vector(3 downto 0) | Raw buttons, active low, bit order above |
+| `held_o` | out | std_logic_vector(3 downto 0) | Level. 1 while the debounced button is pressed. |
 
-Inside: invert to active high, synchronize (3 flip-flops), then debounce, then edge detect.
+Inside: invert to active high, synchronize (3 flip-flops), then debounce (`WIDTH` 20, about 42 ms).
+In `pong_top` the output is the signal `held`.
 
 ### vga_timing
 
@@ -101,14 +99,13 @@ Inside: invert to active high, synchronize (3 flip-flops), then debounce, then e
 | Port | Dir | Type | Meaning |
 |---|---|---|---|
 | `start` | in | std_logic | Pulse, `frame_tick` |
-| `level` | in | std_logic | Level. 0 = easy, 1 = hard. |
 | `ball_x` | in | signed(10 downto 0) | Ball position from last frame |
 | `ball_y` | in | unsigned(8 downto 0) | Ball position from last frame |
 | `paddle_y` | in | unsigned(8 downto 0) | Right paddle position |
 | `up`, `down` | out | std_logic | Level, held for the frame |
 
 In `pong_top`, paddle R takes `up`/`down` from P2 `held` in 2 player mode and from `cpu_player` in
-vs computer mode. `max_speed` comes from the mode and level too.
+vs computer mode. `max_speed` comes from the mode too.
 
 ### ball
 
@@ -139,25 +136,23 @@ Event rules:
 | `locked` | in | std_logic | From `clocking`, already synchronized. While 0, hold MENU and both freezes. |
 | `start` | in | std_logic | Pulse, `ball_done` |
 | `events` | in | `ball_events_t` | Read on `start` |
-| `pressed` | in | std_logic_vector(5 downto 0) | From `buttons` |
+| `held` | in | std_logic_vector(3 downto 0) | Level, from `buttons`. Read on `start`. |
 | `freeze_paddles` | out | std_logic | Level, to both paddles |
 | `recenter` | out | std_logic | Pulse, to both paddles, at the start of every match |
 | `freeze_ball` | out | std_logic | Level, to the ball |
 | `serve`, `serve_dir` | out | std_logic | See ball |
 | `right_is_wall` | out | std_logic | Level |
 | `mode` | out | `mode_t` | Level |
-| `cpu_level` | out | std_logic | Level |
 | `ui` | out | `ui_state_t` | Level. Everything the renderer needs from the FSM. |
 
-Button presses:
-- The FSM keeps a 6 bit `pending` register: `pending <= (pending and not clear) or pressed`, where
-  `clear` is high on the clock the FSM acts on `pending`. A press that arrives on that same clock
-  stays pending for the next update. Nothing is lost.
-- One bit per button is enough: a debounced press lasts at least the debounce time (about 42 ms),
-  so two presses of one button are at least about 84 ms apart, longer than one frame (16.7 ms).
-- If reset is pending, it wins over everything else in that update.
-- Paddles don't need this. They read `held`, a level that lasts at least 42 ms, so every frame
-  update (every 16.7 ms) sees it.
+Button holds (decision 011):
+- The FSM reads `held` once per update. A hold counts when the same pattern stays held for
+  `HOLD_FRAMES` updates in a row (60, about 1 s). If the pattern changes, the count starts over.
+- In MENU and WINNER only a pattern with exactly one button acts. In GAME only all four acts (exit).
+  Every other pattern does nothing.
+- After any action, nothing acts again until `held` is all zeros.
+- No press can be missed: a debounced press lasts at least 42 ms, longer than one frame (16.7 ms),
+  and a hold is 60 frames anyway. The paddles read `held` the same way, every frame.
 
 Freezes: during the serve pause `freeze_ball` = 1 and `freeze_paddles` = 0, so players can line up.
 
@@ -180,10 +175,9 @@ The ball can be partly off screen when it scores. The renderer only draws pixels
 | | `wall_hit` | std_logic | Ball bounced off top, bottom, or the practice wall. Not used by the FSM yet. |
 | | `out_left` | std_logic | Ball fully past the left edge |
 | | `out_right` | std_logic | Ball fully past the right edge |
-| `ui_state_t` | `screen` | `screen_t` | MENU, DIFFICULTY, GAME or WINNER |
-| | `menu_sel` | unsigned(1 downto 0) | Highlighted row on the current menu screen |
+| `ui_state_t` | `screen` | `screen_t` | MENU, GAME or WINNER |
+| | `menu_sel` | `mode_t` | Highlighted mode on the menu. TWO_PLAYER at power-up. |
 | | `mode` | `mode_t` | So the renderer can draw the practice wall and streak labels |
-| | `cpu_level` | std_logic | Shown on the difficulty screen |
 | | `score_l`, `score_r` | unsigned(6 downto 0) | 0 to 99, stop at 99. In practice: current streak and best. |
 | | `winner` | std_logic | 0 = left, 1 = right |
 | `game_state_t` | `paddle_l_y`, `paddle_r_y` | unsigned(8 downto 0) | |
@@ -193,7 +187,7 @@ The ball can be partly off screen when it scores. The renderer only draws pixels
 
 | Type | Values |
 |---|---|
-| `screen_t` | MENU, DIFFICULTY, GAME, WINNER |
+| `screen_t` | MENU, GAME, WINNER |
 | `mode_t` | TWO_PLAYER, PRACTICE, VS_CPU |
 
 The speed-step hit count lives inside the ball, separate from the displayed scores, so stopping the

@@ -6,8 +6,9 @@ How the design is split into blocks and how they talk. Why we made the big choic
 ## Rules
 
 - One clock, 25.175 MHz, made by the MMCM from the 12 MHz board clock (decision 001).
-- Game logic waits for MMCM `LOCKED`. Registers start from their start values. The reset button
-  just sends the game FSM back to the menu (decisions 002, 009).
+- Game logic waits for MMCM `LOCKED`. Registers start from their start values. There is no reset
+  button: holding all four buttons for about 1 s just sends the game FSM back to the menu
+  (decisions 002, 009, 011).
 - One update starts at `frame_tick`, at the start of blanking, and runs paddles, then ball, then
   FSM. All changes to game state finish inside that blanking interval. The renderer only reads
   (decisions 003, 007).
@@ -24,11 +25,11 @@ it back to `block_diagram.png`.
 | Block | Folder | Does |
 |---|---|---|
 | `clocking` | platform | MMCM, 12 MHz in, 25.175 MHz out, `locked` |
-| `buttons` | platform | Invert, sync and debounce all 6 buttons. Outputs `held(5:0)` and `pressed(5:0)` (one clock pulse per press) for every button. |
+| `buttons` | platform | Invert, sync and debounce the 4 buttons. Outputs `held(3:0)`, 1 while each button is pressed. |
 | `vga_timing` | video | `hcount`, `vcount`, syncs, `blank`, `frame_tick` |
-| `game_fsm` | game | Menu, difficulty menu, serve, play, game over. Owns mode, difficulty, scores, best rally. Keeps button presses pending until its update. Decides what each ball event means. |
+| `game_fsm` | game | Menu, serve, play, game over. Owns mode, scores, best rally. Times button holds for the menu and the exit with one frame counter. Decides what each ball event means. |
 | `paddle` (x2) | game | Moves on `frame_tick` from up/down, ramps up while held, stops at the edges. Takes a `max_speed` input. |
-| `cpu_player` | game | Makes fake up/down for the right paddle in vs computer mode. Aims at where the ball was a few frames ago. Easy and hard change the delay and the paddle `max_speed`. |
+| `cpu_player` | game | Makes fake up/down for the right paddle in vs computer mode. Aims at where the ball was a few frames ago. One difficulty: the delay and the paddle `max_speed` are fixed. |
 | `ball` | game | Position, velocity, speed steps, bounces, hit angle. Reports events only: `paddle_hit`, `wall_hit`, `out_left`, `out_right`. Knows nothing about modes except `right_is_wall` (practice). |
 | `renderer` | video | One small draw block per object (paddles, ball, net, score digits, menu text, winner text), each saying "my pixel is on". A combiner picks by priority, ball on top. |
 | `pong_top` | top | Wiring only. |
@@ -39,7 +40,8 @@ it back to `block_diagram.png`.
   practice mode it isn't used, the right side is a wall.
 - `ball` says what happened, `game_fsm` says what it means. Ball out on the left is a point for P2
   in 2 player and vs computer, and the end of the streak in practice.
-- The FSM uses `pressed` for start, reset and menu moves. The paddles use `held`.
+- The FSM and the paddles both use `held`. The paddles move on every frame a button is held. The FSM
+  only acts when a button pattern stays held for about 1 s (decision 011).
 - The FSM freezes paddles and ball separately. During the serve pause only the ball is frozen.
 
 ## Pixel pipeline
@@ -51,7 +53,7 @@ delay is set in the renderer design.
 
 ## Pins
 
-VGA Pmod on JA (8 pins: 2 bits each of R, G, B, plus hsync and vsync). The 6 external buttons go on
+VGA Pmod on JA (8 pins: 2 bits each of R, G, B, plus hsync and vsync). The 4 external buttons go on
 other pins, active low with internal pull-ups, to be picked when we write the constraints. The
 board's own two buttons are not used.
 
