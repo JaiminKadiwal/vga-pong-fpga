@@ -1,6 +1,7 @@
 # VGA Pong
 
-Two player Pong on the Digilent Cmod A7 35T, shown on a VGA monitor at 640 x 480, 60 Hz.
+Pong on the Digilent Cmod A7 35T, shown on a VGA monitor at 640 x 480, 60 Hz.
+Three modes: 2 player, vs computer, and 1 player practice against a wall.
 Written in VHDL with Vivado 2026.1.
 
 Team: Jaimin Kadiwal, Farren Martinus
@@ -10,7 +11,6 @@ Team: Jaimin Kadiwal, Farren Martinus
 | Folder | Holds |
 |---|---|
 | `docs/` | spec, architecture, interfaces, verification plan, decisions, bring-up log |
-| `model/` | golden model of physics and game rules |
 | `rtl/pkg/` | shared constants and types |
 | `rtl/platform/` | pixel clock, button input |
 | `rtl/video/` | VGA timing, renderer, font ROM |

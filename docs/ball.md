@@ -1,7 +1,7 @@
 # Ball design
 
 Every number the ball needs: sizes, speeds, the number format, how it bounces and how a paddle hit
-sets its angle. The RTL and the golden model both follow this file.
+sets its angle. The ball RTL and its testbench both follow this file.
 
 ## Sizes
 
@@ -37,8 +37,8 @@ horizontal speed, since it sets how long the ball takes to cross the 576 px from
 The top speed must stay at or below the paddle width (12 px) so the ball can't skip past a paddle
 between two frames.
 
-Note for the paddle: at top speed the ball crosses in under 1 s, so the paddle's own top speed
-(TBD-2) has to cover most of the screen height in that time.
+Note for the paddle: at top speed the ball crosses in under 1 s, so the paddle has to cover the
+screen height faster than that. It does: 48 frames worst case (decision 013).
 
 ### Fixed point
 
@@ -162,8 +162,14 @@ A paddle moving at the moment of the hit pushes the ball further its way (REQ-BA
 `vel` (how far it moved this frame, + is down) is added to the table's dy:
 
 ```
-dy_new = dy_table + vel / 4        (vel / 4 is an arithmetic shift right by 2, no multiplier)
+dy_new = dy_table + vel / 4
 ```
+
+**Watch the units.** `vel` is in whole pixels, but `dy` is stored in 1/16 px (4 fraction bits). So
+vel / 4 px is `vel x 16 / 4 = vel x 4` in `dy`'s raw units: widen `vel` to 10 bits signed and shift
+it **left** by 2. No multiplier, and nothing is rounded away. (Shifting right by 2 would treat `vel`
+as if it already had fraction bits and make the nudge 16 times too small.) The biggest nudge is
+16 / 4 = 4 px per frame (raw 64).
 
 `vel` and `dy` both count + as down, so the signs line up. A paddle stopped at an edge reports
 `vel = 0`, so it adds nothing.
@@ -172,14 +178,18 @@ Then clamp: `dy_new` is limited to `+- dx x 1.732`, the zone 0 and 7 value at th
 which the angle table already computes. So 60 degrees stays the hard limit with or without a nudge,
 and `dy` can never overflow.
 
-How strong it feels, with the paddle at about 6 px/frame (`vel / 4` = 1.5):
+How strong it feels. The paddle speed doubles while held (1, 2, 4, 8, 16, decision 013), so the
+nudge depends on how long the button has been held:
 
-| Ball speed | Extra angle from the nudge alone |
-|---|---|
-| Start, dx = 4 | about 21 degrees |
-| Top, dx = 10 | about 8.5 degrees |
+| Paddle `vel` | Nudge (`vel / 4`) | Extra angle at start speed, dx = 4 | Extra angle at top speed, dx = 10 |
+|---|---|---|---|
+| 1 (just pressed) | 0.25 px | about 4 degrees | about 1 degree |
+| 4 | 1 px | about 14 degrees | about 6 degrees |
+| 16 (top speed) | 4 px | about 45 degrees | about 22 degrees |
 
-The nudge matters most early in a rally and less as the ball speeds up.
+The nudge matters most early in a rally and less as the ball speeds up. A paddle at full speed can
+push a slow ball to the 60 degree clamp on its own. That is allowed, the clamp keeps it safe. If it
+feels too strong on the board, change the shift (vel / 8 is shift left by 1).
 
 ## Speed steps
 

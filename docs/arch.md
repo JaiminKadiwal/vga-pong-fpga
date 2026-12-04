@@ -59,7 +59,10 @@ board's own two buttons are not used.
 
 ## Not decided yet
 
-- Ball speed format (how many fraction bits), angle table and speed steps: ball design doc, after
-  the golden model.
-- FSM states in detail: game_fsm design doc.
+- FSM states in detail, serve pause and first serve direction: game_fsm design doc.
+- Computer player speed cap and reaction delay.
+- Screen layout, digit size and pixel pipeline delay: renderer design doc.
 - Resource estimate: after the block designs.
+
+Decided in their own docs: ball sizes, number format, bounces, angle table and speed steps in
+[ball.md](ball.md); paddle speed in decision 013.

@@ -5,7 +5,7 @@ saying what the block does; ports for each block are in [interfaces.md](interfac
 
 | Block | File | Status | Needs first | Owner |
 |---|---|---|---|---|
-| Shared types and constants | `rtl/pkg/pong_pkg.vhd` | Empty | Golden model for real sizes and speeds | |
+| Shared types and constants | `rtl/pkg/pong_pkg.vhd` | In progress | Checklist in `rtl/pkg/README.md` | Farren |
 | clocking | `rtl/platform/clocking.vhd` | Done | | Jaimin |
 | sync | `rtl/platform/sync.vhd` | Done | | Jaimin |
 | vga_timing | `rtl/video/vga_timing.vhd` | Done | | Jaimin |
@@ -19,5 +19,8 @@ saying what the block does; ports for each block are in [interfaces.md](interfac
 | pong_top | `rtl/top/pong_top.vhd` | Empty | All blocks | |
 | Pins | `constr/cmod_a7_pong.xdc` | Empty | The 4 button pins | |
 
-Not started yet: golden model (`model/`), unit testbenches (`tb/unit/`), system testbench
-(`tb/system/`), build and flash scripts (`scripts/`), verification plan (`docs/verif_plan.md`).
+Not started yet: unit testbenches (`tb/unit/`), system testbench (`tb/system/`), build and flash
+scripts (`scripts/`), verification plan (`docs/verif_plan.md`).
+
+No golden model: there isn't time before the demo. Each block's testbench checks it against the
+numbers in its design doc instead.

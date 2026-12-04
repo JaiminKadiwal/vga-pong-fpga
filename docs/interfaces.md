@@ -11,7 +11,7 @@ file, this file wins.
   Ball x is `signed(10 downto 0)` because the ball can leave the screen to score (-1024 to 1023).
   Ball y is `unsigned(8 downto 0)`, the ball never leaves at the top or bottom.
 - **Widen before you add.** Add sizes and speeds at a width that can't wrap, then compare. A 9 bit
-  y of 480 plus a 32 px paddle wraps to 0.
+  y of 400 plus the 112 px paddle height is 512, which wraps to 0.
 - Inside the game blocks ports use `unsigned`, `signed`, `std_logic` and records from `pong_pkg`.
   Only `pong_top` ports, which go to real pins, are plain `std_logic` and `std_logic_vector`.
 - Fractions stay inside the ball. Every port carries whole pixels.
@@ -195,6 +195,8 @@ display at 99 never stops the speed steps.
 
 ## Open
 
-- Widths of `max_speed` and `vel`: done (decision 013).
-- Collision rules, fixed-point format, angle and speed tables: ball design doc.
 - Exact pixel pipeline delays: renderer design doc.
+- `cpu_player` speed cap and delay values (ports are final).
+
+Collision rules, fixed-point format, angle and speed tables are in [ball.md](ball.md). The full
+list of constants for `pong_pkg` is in [rtl/pkg/README.md](../rtl/pkg/README.md).

@@ -36,7 +36,7 @@ The screen is drawn line by line, top to bottom. If the ball moves while it is b
 it shows the old position and half the new one (tearing).
 
 So game state only changes during vertical blanking. VGA timing gives a one clock pulse,
-`frame_tick`, at the end of line 479. The update starts on that pulse and finishes inside blanking (see 007). The
+`frame_tick`, at the start of line 480 (the first blanking line). The update starts on that pulse and finishes inside blanking (see 007). The
 renderer just reads.
 
 ```
@@ -70,7 +70,7 @@ must line up to the same clock as the syncs (see Pixel pipeline in arch.md).
 Each frame runs in order: paddles, then ball, then FSM. Each block gets a `start` pulse and answers
 with a `done` pulse, and the next block starts on that `done`. This costs a little more logic than
 updating everyone on the same tick, but the ball always checks hits against this frame's paddles,
-and the order matches the golden model, so the RTL can be compared to it exactly.
+and the order is fixed, so a testbench can predict every frame exactly.
 
 ## 008: Sub-pixel position stays inside the ball
 
