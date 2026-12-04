@@ -41,7 +41,7 @@ Values written as `TBD-n` are not decided yet; see section 4.
 | ID | Requirement |
 |---|---|
 | REQ-PAD-01 | Holding a paddle's up or down button shall move that paddle in that direction. |
-| REQ-PAD-02 | A paddle shall start slow when its button is first held and speed up the longer it is held, up to a maximum of TBD-2 px per frame. |
+| REQ-PAD-02 | A paddle shall start slow when its button is first held and speed up the longer it is held, up to a maximum of 16 px per frame (decision 013). |
 | REQ-PAD-03 | Releasing the button shall stop the paddle and reset its speed to the slow start value. |
 | REQ-PAD-04 | A paddle shall stop at the top and bottom of the field and never leave it. |
 | REQ-PAD-05 | Paddles shall be TBD-3 px tall and TBD-4 px wide, the left one near the left edge and the right one near the right edge. |
@@ -126,7 +126,7 @@ Values written as `TBD-n` are not decided yet; see section 4.
 | ID | Question | Notes |
 |---|---|---|
 | TBD-1 | Max button response time | Debounce filter time sets the floor; about 50 ms feels instant. |
-| TBD-2 | Paddle max speed, and how fast it ramps up | Tune in the golden model. |
+| TBD-2 | Paddle max speed, and how fast it ramps up | Decided: 1, 2, 4, 8, 16 px per frame, 8 frames each (decision 013). |
 | TBD-3, TBD-4 | Paddle height and width | Decided: 112 x 12 px (ball.md). |
 | TBD-5 | Ball size | Decided: 8 px (ball.md). |
 | TBD-6 | Number of distinct leave angles | Decided: 8 zones, up to 60 degrees, plus the paddle nudge (ball.md). |

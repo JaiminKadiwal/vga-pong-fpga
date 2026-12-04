@@ -134,3 +134,36 @@ edge detect and the pending register from 010 is gone.
 Vs computer has one difficulty. A second level would need a second menu screen, and with only four
 buttons there is no clean way to pick it. The computer's delay and `max_speed` are fixed constants
 in `pong_pkg`, tuned so a human can win.
+
+## 013: Paddle speed doubles every 8 frames
+
+While a button is held, the paddle moves 1 px per frame for 8 frames, then 2, then 4, then 8, then
+16, which is the top speed. Each speed lasts 8 frames. Releasing the button, holding up and down
+together, or changing direction drops the speed back to 1.
+
+Two things pull against each other:
+- **Reach.** The worst case is the fastest ball (10 px per frame) heading for the far corner while
+  the paddle sits at the other end. The ball needs about 575 / 10 = 58 frames to cross. The paddle
+  has to travel 480 - 112 = 368 px in less time than that.
+- **Fine control.** A quick tap, about a quarter second (15 frames), should move the paddle about
+  one hit zone (14 px), so players can aim.
+
+The first idea was to add 1 px per frame every N frames. It can't do both: N = 4 is the slowest
+start that still wins the race, and then a quick tap moves 36 px. With N = 5 or more the paddle
+loses whatever the top speed is, because the race ends before it reaches the high speeds.
+
+Doubling fixes this. It stays slow for the first 8 frames and then gets fast quickly:
+
+| Rule | Full 368 px | 15 frame tap |
+|---|---|---|
+| +1 every 10 frames, top 7 | 83 frames (too slow) | 15 px |
+| +1 every 4 frames, top 12 | 53 frames | 36 px |
+| Doubling every 8 frames, top 16 | 48 frames | 22 px |
+
+It is also cheap in hardware. The speed is a 5 bit register that shifts left by one every 8 frames
+until it reaches 16, so it needs no adder. If `max_speed` is lower, the speed is clamped to it (for
+example 1, 2, 4, 6). A frame counter from 0 to 7 times each step.
+The computer player uses the same rule with a lower `max_speed`.
+
+Widths that follow: `max_speed` is `unsigned(4 downto 0)` (up to 16) and `vel` is
+`signed(5 downto 0)` (-16 to +16).

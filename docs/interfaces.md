@@ -89,9 +89,9 @@ In `pong_top` the output is the signal `held`.
 | `freeze` | in | std_logic | Level. 1 = don't move. |
 | `recenter` | in | std_logic | Pulse. Latched until the next update, which puts the paddle at the vertical center with its ramp reset. Wins over `freeze`. |
 | `up`, `down` | in | std_logic | Level, from `held` or `cpu_player`. Both 1 = stop. |
-| `max_speed` | in | unsigned | Level. Speed cap in px per frame. |
+| `max_speed` | in | unsigned(4 downto 0) | Level. Speed cap in px per frame, 1 to 16. 16 for players. |
 | `y` | out | unsigned(8 downto 0) | Top of the paddle |
-| `vel` | out | signed | How far the paddle actually moved this frame, after stopping at the edge. + is down. 0 when frozen or stopped at an edge. The ball uses it for the nudge. |
+| `vel` | out | signed(5 downto 0) | How far the paddle actually moved this frame, after stopping at the edge. + is down. 0 when frozen or stopped at an edge. The ball uses it for the nudge. |
 | `done` | out | std_logic | Pulse when `y` and `vel` are updated |
 
 ### cpu_player
@@ -117,7 +117,7 @@ vs computer mode. `max_speed` comes from the mode too.
 | `serve_dir` | in | std_logic | Level. 0 = toward left, 1 = toward right. |
 | `right_is_wall` | in | std_logic | Level. 1 in practice mode. |
 | `paddle_l_y`, `paddle_r_y` | in | unsigned(8 downto 0) | This frame's paddle positions |
-| `paddle_l_vel`, `paddle_r_vel` | in | signed | This frame's paddle movement |
+| `paddle_l_vel`, `paddle_r_vel` | in | signed(5 downto 0) | This frame's paddle movement |
 | `x` | out | signed(10 downto 0) | Whole pixel only |
 | `y` | out | unsigned(8 downto 0) | Whole pixel only |
 | `events` | out | `ball_events_t` | Valid only on the clock `done` is high |
@@ -195,6 +195,6 @@ display at 99 never stops the speed steps.
 
 ## Open
 
-- Widths of `max_speed` and `vel`: set once the paddle speeds are tuned in the golden model.
+- Widths of `max_speed` and `vel`: done (decision 013).
 - Collision rules, fixed-point format, angle and speed tables: ball design doc.
 - Exact pixel pipeline delays: renderer design doc.
