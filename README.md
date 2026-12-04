@@ -20,6 +20,7 @@ Team: Jaimin Kadiwal, Farren Martinus
 | `tb/system/` | full-game testbench with frame dumps |
 | `constr/` | pin and timing constraints |
 | `scripts/` | build, simulate, program flash |
+| `tools/playtest/` | browser playtest of the game rules: open the .html in Chrome, keys W/S and Up/Down |
 
 ## Ground rules
 

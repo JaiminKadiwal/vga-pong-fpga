@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>VGA Pong playtest</title>
+<style>
+  body { background: #222; color: #ddd; font-family: sans-serif; margin: 16px; }
+  #wrap { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+  canvas { background: #000; image-rendering: pixelated; width: min(960px, calc(100vw - 40px)); height: auto; aspect-ratio: 4 / 3; border: 1px solid #555; }
+  #side { width: 300px; font-size: 14px; line-height: 1.5; }
+  #side h3 { margin: 12px 0 4px; font-size: 15px; }
+  #dbg { font-family: monospace; font-size: 13px; white-space: pre; }
+  #warn { color: #f99; }
+  kbd { background: #444; padding: 1px 5px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+<canvas id="cv" width="640" height="480"></canvas>
+<div id="side">
+  <h3>Buttons</h3>
+  P1 up <kbd>W</kbd> &nbsp; P1 down <kbd>S</kbd><br>
+  P2 up <kbd>Up</kbd> &nbsp; P2 down <kbd>Down</kbd><br>
+  Click the game once so it gets the keyboard.
+
+  <h3>Menu</h3>
+  Hold one button for 1 s:<br>
+  <kbd>W</kbd> PRACTICE, <kbd>S</kbd> VS COMPUTER,<br>
+  <kbd>Up</kbd> 2 PLAYER, <kbd>Down</kbd> START.<br>
+  Exit a game: hold all four for 1 s.<br>
+  Winner screen: hold any one for 1 s.
+
+  <h3>Not decided yet (placeholders)</h3>
+  Serve pause 60 frames, first serve toward P1, serve angle about 9 degrees.
+  The computer player and the screen layout are placeholders too.
+
+  <h3>Live numbers</h3>
+  <div id="dbg"></div>
+  <div id="warn"></div>
+</div>
+</div>
+<script>
+"use strict";
+// VGA Pong playtest. Same rules and numbers as the repo docs:
+// docs/ball.md (sizes, fixed point, bounces, hit angle, speed steps), decisions 011 (hold menu),
+// 014 (constant paddle speed) and 015 (keep incoming angle, 45 degrees max), docs/interfaces.md.
+// Ball position and velocity are in raw units of 1/16 px, like the RTL.
+
+// ---------- Numbers from the docs ----------
+const W = 640, H = 480;
+const PAD_H = 112, PAD_W = 12, PAD_L_X = 16, PAD_R_X = 612, PAD_START_Y = 184, PAD_MAX_Y = 368;
+const PAD_SPEED = 8;                                          // decision 014
+const BALL = 8, SERVE_X = 316, SERVE_Y = 236, BALL_Y_MIN = 1, BALL_Y_MAX = 471;
+const FACE_L = 28, FACE_R = 604, PRACTICE_SNAP = 631;
+const DX = [64, 96, 120, 136, 148, 156, 160];                 // per speed level
+const DY = [[7, 22, 40, 64], [11, 34, 60, 96], [14, 42, 75, 120], [15, 48, 85, 136],
+            [17, 52, 93, 148], [18, 55, 98, 156], [18, 56, 101, 160]];  // [level][6.4, 19.3, 32.1, 45 deg]
+const ZONE_START = [0, 15, 30, 45, 59, 74, 89, 104];
+const ZONE = [[3,-1],[2,-1],[1,-1],[0,-1],[0,1],[1,1],[2,1],[3,1]]; // [table column, sign], up = -
+const HITS_PER_LEVEL = 5, MAX_LEVEL = 6;
+const HOLD_FRAMES = 60, WIN_SCORE = 7, SCORE_MAX = 99;
+
+// ---------- Placeholders (TBD-8, TBD-9, TBD-13, computer player) ----------
+const SERVE_PAUSE = 60, SERVE_DY = 10;
+const CPU_MAX_SPEED = 8, CPU_DELAY = 6, CPU_DEAD_ZONE = 8;
+
+const FRAME_MS = 1000 / 59.94;
+const MODE_NAME = { TWO_PLAYER: "2 PLAYER", PRACTICE: "PRACTICE", VS_CPU: "VS COMPUTER" };
+
+// ---------- Buttons: held(3:0), bit 0 P1 up, 1 P1 down, 2 P2 up, 3 P2 down ----------
+const keyBit = { KeyW: 0, KeyS: 1, ArrowUp: 2, ArrowDown: 3 };
+let keys = 0;
+addEventListener("keydown", e => { if (e.code in keyBit) { keys |= 1 << keyBit[e.code]; e.preventDefault(); } });
+addEventListener("keyup", e => { if (e.code in keyBit) { keys &= ~(1 << keyBit[e.code]); e.preventDefault(); } });
+addEventListener("blur", () => { keys = 0; });
+const bit = (v, b) => (v >> b) & 1;
+const popcount = v => bit(v,0) + bit(v,1) + bit(v,2) + bit(v,3);
+
+// ---------- Paddle ----------
+function makePaddle() { return { y: PAD_START_Y, vel: 0 }; }
+function paddleUpdate(p, up, down, maxSpeed, freeze, recenter) {
+  if (recenter) { p.y = PAD_START_Y; p.vel = 0; return; }
+  const dir = (up && !down) ? -1 : (down && !up) ? 1 : 0;   // up + down = stop
+  if (freeze || dir === 0) { p.vel = 0; return; }
+  const ny = Math.max(0, Math.min(PAD_MAX_Y, p.y + dir * Math.min(PAD_SPEED, maxSpeed)));
+  p.vel = ny - p.y;                                           // actual move, 0 at an edge
+  p.y = ny;
+}
+
+// ---------- Ball ----------
+const ball = { x: SERVE_X*16, y: SERVE_Y*16, dx: -64, dy: SERVE_DY, level: 0, hits: 0, out: false, lastZone: -1 };
+const px = r => Math.floor(r / 16);                          // whole pixel (arithmetic shift by 4)
+let serveSign = 1;
+function ballUpdate(freeze, serve, serveDir, rightIsWall, pl, pr) {
+  const ev = { paddle_hit: 0, wall_hit: 0, out_left: 0, out_right: 0 };
+  if (serve) {
+    ball.x = SERVE_X*16; ball.y = SERVE_Y*16; ball.level = 0; ball.hits = 0; ball.out = false;
+    ball.dx = serveDir ? DX[0] : -DX[0];
+    ball.dy = serveSign * SERVE_DY; serveSign = -serveSign;
+    return ev;
+  }
+  if (freeze || ball.out) return ev;
+  // 1. move
+  const oldX = px(ball.x);
+  let xn = ball.x + ball.dx, yn = ball.y + ball.dy;
+  // 2. top and bottom walls: snap and flip dy
+  if (yn < BALL_Y_MIN*16) { yn = BALL_Y_MIN*16; ball.dy = -ball.dy; ev.wall_hit = 1; }
+  else if (yn > BALL_Y_MAX*16) { yn = BALL_Y_MAX*16; ball.dy = -ball.dy; ev.wall_hit = 1; }
+  const y = px(yn), xnp = px(xn);
+  const overlaps = py => y + 7 >= py && y <= py + PAD_H - 1;
+  // 3. paddles (old x in front of the face, new x past it) or the practice wall
+  const hit = (p, side) => {
+    xn = (side < 0 ? FACE_L : FACE_R) * 16;                   // snap to the face
+    ball.hits++;
+    if (ball.hits >= HITS_PER_LEVEL) { ball.hits = 0; if (ball.level < MAX_LEVEL) ball.level++; }
+    ball.dx = (side < 0 ? 1 : -1) * DX[ball.level];
+    const off = y + 7 - p.y;
+    let z = 0; for (let k = 0; k < 8; k++) if (off >= ZONE_START[k]) z = k;
+    ball.lastZone = z;
+    const [col, sg] = ZONE[z];
+    const zoneDy = sg * DY[ball.level][col];
+    let dy = ball.dy + Math.floor(zoneDy / 2) + p.vel * 2;   // dy_in + zone_dy / 2 + nudge (vel / 8 px)
+    const lim = DX[ball.level];                               // 45 degrees: clamp to +- dx
+    ball.dy = Math.max(-lim, Math.min(lim, dy));
+    ev.paddle_hit = 1;
+  };
+  if (ball.dx < 0 && oldX >= FACE_L && xnp < FACE_L && overlaps(pl.y)) hit(pl, -1);
+  else if (ball.dx > 0 && !rightIsWall && oldX <= FACE_R && xnp > FACE_R && overlaps(pr.y)) hit(pr, 1);
+  else if (ball.dx > 0 && rightIsWall && oldX <= PRACTICE_SNAP && xnp > PRACTICE_SNAP) {
+    xn = PRACTICE_SNAP * 16; ball.dx = -ball.dx; ev.wall_hit = 1;
+  }
+  ball.x = xn; ball.y = yn;
+  // 4. out
+  if (px(ball.x) <= -8) { ev.out_left = 1; ball.out = true; }
+  else if (px(ball.x) > 639) { ev.out_right = 1; ball.out = true; }
+  return ev;
+}
+
+// ---------- Computer player (placeholder): follows the ball with fake buttons ----------
+const cpuQueue = [];
+function cpuUpdate(ballYpx, padY) {
+  const bc = ballYpx + 4, pc = padY + PAD_H / 2;
+  cpuQueue.push(bc < pc - CPU_DEAD_ZONE ? 1 : bc > pc + CPU_DEAD_ZONE ? 2 : 0);
+  let used = 0;
+  while (cpuQueue.length > 1 + CPU_DELAY) used = cpuQueue.shift();
+  return used;
+}
+
+// ---------- Game FSM (decision 011, interfaces.md game_fsm) ----------
+const fsm = {
+  screen: "MENU", menuSel: "TWO_PLAYER", mode: "TWO_PLAYER",
+  scoreL: 0, scoreR: 0, winner: 0,
+  holdCount: 0, lastHeld: 0, waitRelease: false,
+  freezePaddles: true, freezeBall: true, recenter: false, serve: false, serveDir: 0, pause: 0,
+};
+function queueServe(dir) { fsm.serve = true; fsm.serveDir = dir; fsm.pause = SERVE_PAUSE; }
+function startMatch() {
+  fsm.screen = "GAME"; fsm.mode = fsm.menuSel; fsm.scoreL = 0; fsm.scoreR = 0;
+  fsm.recenter = true; queueServe(0);
+}
+function fsmUpdate(ev, held) {
+  // A hold acts when the same pattern stays held for 60 updates. After any action
+  // (entering WINNER included) nothing acts until all buttons are released.
+  let act = 0;
+  if (fsm.waitRelease) { if (held === 0) { fsm.waitRelease = false; fsm.holdCount = 0; } }
+  else {
+    fsm.holdCount = (held !== 0 && held === fsm.lastHeld) ? fsm.holdCount + 1 : (held !== 0 ? 1 : 0);
+    if (fsm.holdCount >= HOLD_FRAMES) act = held;
+  }
+  fsm.lastHeld = held;
+  const done = () => { fsm.waitRelease = true; fsm.holdCount = 0; };
+
+  if (fsm.screen === "MENU") {
+    if (act && popcount(act) === 1) {
+      if (act === 1) fsm.menuSel = "PRACTICE";
+      else if (act === 2) fsm.menuSel = "VS_CPU";
+      else if (act === 4) fsm.menuSel = "TWO_PLAYER";
+      else startMatch();
+      done();
+    }
+  } else if (fsm.screen === "WINNER") {
+    if (act && popcount(act) === 1) { fsm.screen = "MENU"; done(); }
+  } else if (act === 15) {
+    fsm.screen = "MENU"; done();
+  } else if (fsm.mode === "PRACTICE") {
+    if (ev.paddle_hit) { fsm.scoreL = Math.min(SCORE_MAX, fsm.scoreL + 1); fsm.scoreR = Math.max(fsm.scoreR, fsm.scoreL); }
+    if (ev.out_left) { fsm.scoreL = 0; queueServe(0); }
+  } else {
+    if (ev.out_left) { fsm.scoreR++; if (fsm.scoreR >= WIN_SCORE) { fsm.screen = "WINNER"; fsm.winner = 1; done(); } else queueServe(0); }
+    if (ev.out_right) { fsm.scoreL++; if (fsm.scoreL >= WIN_SCORE) { fsm.screen = "WINNER"; fsm.winner = 0; done(); } else queueServe(1); }
+  }
+  fsm.freezePaddles = fsm.screen !== "GAME";
+  fsm.freezeBall = fsm.screen !== "GAME" || fsm.pause > 0;
+}
+
+// ---------- One frame: computer + paddles, then ball, then FSM ----------
+const padL = makePaddle(), padR = makePaddle();
+function step() {
+  const held = keys;
+  const cpu = cpuUpdate(px(ball.y), padR.y);
+  const recenter = fsm.recenter; fsm.recenter = false;
+  paddleUpdate(padL, bit(held,0), bit(held,1), PAD_SPEED, fsm.freezePaddles, recenter);
+  let rUp = bit(held,2), rDown = bit(held,3), rMax = PAD_SPEED;
+  if (fsm.mode === "VS_CPU") { rUp = cpu === 1 ? 1 : 0; rDown = cpu === 2 ? 1 : 0; rMax = CPU_MAX_SPEED; }
+  paddleUpdate(padR, rUp, rDown, rMax, fsm.freezePaddles || fsm.mode === "PRACTICE", recenter);
+  const serve = fsm.serve; fsm.serve = false;
+  const ev = ballUpdate(fsm.freezeBall && !serve, serve, fsm.serveDir, fsm.mode === "PRACTICE" && fsm.screen === "GAME", padL, padR);
+  if (!serve && fsm.pause > 0 && fsm.screen === "GAME") fsm.pause--;
+  fsmUpdate(ev, held);
+}
+
+// ---------- Drawing (placeholder layout, the renderer is not designed yet) ----------
+const cv = document.getElementById("cv"), g = cv.getContext("2d");
+const rect = (x, y, w, h) => g.fillRect(x, y, w, h);
+function text(s, x, y, size) { g.font = size + "px monospace"; g.textAlign = "center"; g.fillText(s, x, y); }
+function draw() {
+  g.fillStyle = "#000"; rect(0, 0, W, H); g.fillStyle = "#fff";
+  if (fsm.screen === "MENU") {
+    const cells = [["PRACTICE", 0, 0, "PRACTICE"], ["2 PLAYER", 1, 0, "TWO_PLAYER"],
+                   ["VS COMPUTER", 0, 1, "VS_CPU"], ["START", 1, 1, null]];
+    for (const [label, cx, cy, m] of cells) {
+      const x = 80 + cx * 260, y = 110 + cy * 150;
+      if (m === fsm.menuSel) { rect(x, y, 220, 100); g.fillStyle = "#000"; text(label, x + 110, y + 60, 24); g.fillStyle = "#fff"; }
+      else { g.strokeStyle = "#fff"; g.lineWidth = 2; g.strokeRect(x, y, 220, 100); text(label, x + 110, y + 60, 24); }
+    }
+    return;
+  }
+  rect(0, 0, W, 1); rect(0, 479, W, 1);                       // top and bottom walls
+  for (let y = 0; y < H; y += 16) rect(319, y, 2, 8);        // net
+  rect(PAD_L_X, padL.y, PAD_W, PAD_H);
+  if (fsm.mode === "PRACTICE") rect(639, 0, 1, H); else rect(PAD_R_X, padR.y, PAD_W, PAD_H);
+  rect(px(ball.x), px(ball.y), BALL, BALL);
+  if (fsm.mode === "PRACTICE") text(fsm.scoreL + "   best " + fsm.scoreR, 320, 50, 32);
+  else text(fsm.scoreL + "  :  " + fsm.scoreR, 320, 50, 40);
+  if (fsm.screen === "WINNER") {
+    const who = fsm.winner ? (fsm.mode === "VS_CPU" ? "COMPUTER" : "P2") : "P1";
+    g.fillStyle = "#000"; rect(140, 180, 360, 120); g.fillStyle = "#fff";
+    text(who + " WINS", 320, 235, 40); text(fsm.scoreL + " - " + fsm.scoreR, 320, 280, 28);
+  }
+}
+function showNumbers() {
+  const deg = Math.atan2(ball.dy, Math.abs(ball.dx)) * 180 / Math.PI;
+  document.getElementById("dbg").textContent =
+    `mode    ${MODE_NAME[fsm.mode]}\n` +
+    `hold    ${fsm.holdCount}/60${fsm.waitRelease ? "  (release all)" : ""}\n` +
+    `level   ${ball.level}  (hits ${ball.hits}/5)\n` +
+    `dx, dy  ${(ball.dx/16).toFixed(2)}, ${(ball.dy/16).toFixed(2)} px/frame\n` +
+    `angle   ${deg.toFixed(1)} deg, last zone ${ball.lastZone}`;
+}
+
+// ---------- 59.94 frames per second ----------
+// On a 60 Hz screen: exactly one game frame per screen refresh (smooth, like the VGA monitor).
+// Other refresh rates fall back to a 59.94 Hz timer, which can look a little jerky.
+let acc = 0, last = performance.now(), gaps = [], lockStep = false;
+function loop(now) {
+  const dt = now - last; last = now;
+  if (gaps.length < 90) {
+    gaps.push(dt);
+    if (gaps.length === 90) {
+      const hz = 1000 / gaps.slice(30).sort((a, b) => a - b)[30];
+      lockStep = hz > 55 && hz < 65;
+      if (!lockStep) document.getElementById("warn").textContent =
+        `Your screen runs at ${hz.toFixed(0)} Hz, not 60, so motion may look a little jerky. The board's monitor won't.`;
+    }
+  }
+  if (lockStep) step();
+  else { acc += Math.min(dt, 100); while (acc >= FRAME_MS) { step(); acc -= FRAME_MS; } }
+  draw(); showNumbers();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
