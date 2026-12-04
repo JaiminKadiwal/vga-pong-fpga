@@ -13,7 +13,7 @@ saying what the block does; ports for each block are in [interfaces.md](interfac
 | buttons | `rtl/platform/buttons.vhd` | Done | | Jaimin |
 | paddle | `rtl/game/paddle.vhd` | Empty | Paddle speed and ramp numbers | |
 | cpu_player | `rtl/game/cpu_player.vhd` | Empty | Delay and speed cap numbers (one difficulty) | |
-| ball | `rtl/game/ball.vhd` | Empty | `docs/ball.md`: collision rules, fixed-point format, angle and speed tables | |
+| ball | `rtl/game/ball.vhd` | Empty | Design done in `docs/ball.md` | |
 | game_fsm | `rtl/game/game_fsm.vhd` | Empty | `docs/game_fsm.md`: state diagram | |
 | renderer | `rtl/video/renderer.vhd` | Empty | `docs/renderer.md`: pipeline delays, font ROM, layout | |
 | pong_top | `rtl/top/pong_top.vhd` | Empty | All blocks | |

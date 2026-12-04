@@ -22,7 +22,7 @@ Values written as `TBD-n` are not decided yet; see section 4.
 | REQ-VID-01 | The game shall output 640 x 480 video at 60 Hz (VESA industry standard timing, pixel clock within 0.5% of 25.175 MHz). |
 | REQ-VID-02 | All objects (paddles, ball, net, digits, text) shall be white on a black background. |
 | REQ-VID-03 | All color outputs shall be black outside the 640 x 480 visible area. |
-| REQ-VID-04 | During play the screen shall show two paddles, one ball, a dashed center net and the score. In practice mode the right paddle is replaced by a full-height wall line at the right edge. |
+| REQ-VID-04 | During play the screen shall show two paddles, one ball, a dashed center net, the score, and a full-width wall line at the top and bottom edges. In practice mode the right paddle is replaced by a full-height wall line at the right edge. |
 | REQ-VID-05 | Every object shall be drawn at one position for a whole frame (no tearing). |
 | REQ-VID-06 | Paddles shall stay fully inside the 640 x 480 visible area. The ball shall stay inside it too, except when it leaves past the left or right edge to score; any part outside the screen is not drawn. |
 
@@ -127,10 +127,10 @@ Values written as `TBD-n` are not decided yet; see section 4.
 |---|---|---|
 | TBD-1 | Max button response time | Debounce filter time sets the floor; about 50 ms feels instant. |
 | TBD-2 | Paddle max speed, and how fast it ramps up | Tune in the golden model. |
-| TBD-3, TBD-4 | Paddle height and width | |
-| TBD-5 | Ball size | |
-| TBD-6 | Number of distinct leave angles | |
-| TBD-7 | Start speed, step sizes, max ball speed | Tune in the golden model; must still satisfy REQ-BAL-10. |
+| TBD-3, TBD-4 | Paddle height and width | Decided: 112 x 12 px (ball.md). |
+| TBD-5 | Ball size | Decided: 8 px (ball.md). |
+| TBD-6 | Number of distinct leave angles | Decided: 8 zones, up to 60 degrees, plus the paddle nudge (ball.md). |
+| TBD-7 | Start speed, step sizes, max ball speed | Decided: 4, 6, 7.5, 8.5, 9.25, 9.75, 10 px/frame horizontal (ball.md). Max 10 is under the 12 px paddle width, so REQ-BAL-10 holds. |
 | TBD-8 | Pause before a serve | |
 | TBD-9 | Direction of the first serve of a match | For example, toward P1, or random. |
 | TBD-10 | Digit height | |

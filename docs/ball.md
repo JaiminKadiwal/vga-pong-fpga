@@ -1,0 +1,217 @@
+# Ball design
+
+Every number the ball needs: sizes, speeds, the number format, how it bounces and how a paddle hit
+sets its angle. The RTL and the golden model both follow this file.
+
+## Sizes
+
+All in pixels. Positions are the top-left pixel of the object (see interfaces.md).
+
+| Item | Value | Notes |
+|---|---|---|
+| Paddle height | 112 | 23% of the screen height |
+| Paddle width | 12 | |
+| Ball | 8 x 8 | |
+| Paddle gap from the screen edge | 16 | Room for monitors that crop the edges, and a miss stays visible for a moment |
+| Left paddle x | 16 to 27 | Face (the side the ball hits) at x = 28 |
+| Right paddle x | 612 to 623 | Face at x = 611 (the first free column in front of it) |
+| Paddle start y | 184 | (480 - 112) / 2, vertical center |
+| Ball serve position | x = 316, y = 236 | (640 - 8) / 2, (480 - 8) / 2 |
+| Top and bottom walls | 1 px lines at y = 0 and y = 479, full width | Drawn, so the ball visibly bounces off something. Thickness is one constant in `pong_pkg` |
+| Ball y range | 1 to 471 | The ball never overlaps a wall: top at y >= 1, bottom (`ball_y + 7`) at y <= 478 |
+
+Contact range: the ball overlaps a paddle when `ball_y + 7 >= paddle_y` and
+`ball_y <= paddle_y + 111`. That is 119 ball positions, from 7 px above the paddle's top to its
+last row.
+
+## Speeds and number format
+
+Speeds are in px per frame (60 frames per second). The number that matters for play is the
+horizontal speed, since it sets how long the ball takes to cross the 576 px from x = 28 to x = 604.
+
+| Item | Horizontal speed | Crossing time |
+|---|---|---|
+| Start (every serve) | 4 px/frame | 2.4 s |
+| Top (never above) | 10 px/frame | 0.96 s |
+
+The top speed must stay at or below the paddle width (12 px) so the ball can't skip past a paddle
+between two frames.
+
+Note for the paddle: at top speed the ball crosses in under 1 s, so the paddle's own top speed
+(TBD-2) has to cover most of the screen height in that time.
+
+### Fixed point
+
+Position and velocity keep 4 fraction bits, so the smallest step is 1/16 = 0.0625 px per frame.
+At the start speed of 4 that allows angles about 0.9 degrees apart, finer than anyone can see. The
+ball adds the velocity to the position every frame, the same way the lab03c accumulator added its
+increment every clock, and only the whole-pixel part leaves the block (decision 008).
+
+| Value | Type | Range | Whole bits . fraction bits |
+|---|---|---|---|
+| Position x | signed, 15 bits | -1024 to 1023.9375 | 11 . 4 |
+| Position y | unsigned, 13 bits | 0 to 511.9375 | 9 . 4 |
+| Velocity dx | signed, 9 bits | -16 to 15.9375 px/frame | 5 . 4 |
+| Velocity dy | signed, 10 bits | -32 to 31.9375 px/frame | 6 . 4 (see Hit angle for why it is wider) |
+
+The output ports `x` and `y` are the top 11 and 9 bits (the fraction dropped).
+
+## Bounces and collisions
+
+Rule for every bounce: **snap to the contact line.** On the frame the move would carry the ball
+into a wall or a paddle, the ball is placed exactly touching it instead. That way every bounce is
+drawn with the ball touching what it bounced off. A mirror (folding the overshoot back) can turn the
+ball around a few pixels in front of the paddle at high speed, which looks like it bounced off air.
+Snapping loses a few pixels of travel on that one frame, which nobody can see, and needs only a
+compare and a constant.
+
+### Top and bottom walls
+
+Each frame the ball computes `y_new = y + dy`:
+
+| Case | Test | New y | New dy |
+|---|---|---|---|
+| Top | `y_new < 1` | 1 | `-dy` |
+| Bottom | `y_new > 471` | 471 | `-dy` |
+| Neither | | `y_new` | `dy` |
+
+`dx` doesn't change.
+
+Watch the widths: `y` is unsigned, and near the top `y + dy` goes below zero. Do the add and the
+compare in a signed value at least one bit wider.
+
+### Paddles
+
+| Paddle | Ball snaps to | Ball's edge touching the face |
+|---|---|---|
+| Left | x = 28 | left edge at x = 28, next to the paddle's last column (27) |
+| Right | x = 604 | right edge (`x + 7`) at x = 611, next to the paddle's first column (612) |
+
+On a hit the ball also gets its new `dx` and `dy` from the hit angle table (below). They take
+effect from the next frame.
+
+**A hit only counts if the ball reaches the face during this frame's move.** If the ball was already
+behind the face last frame (the player missed it) and the paddle then moves onto it from above or
+below, that is still a miss. So the test uses the old x and the new x:
+
+| Paddle | Hit when all of these are true |
+|---|---|
+| Left | `dx < 0`, old `x >= 28`, `x_new < 28`, and the ball overlaps the paddle vertically |
+| Right | `dx > 0`, old `x <= 604`, `x_new > 604`, and the ball overlaps the paddle vertically |
+
+Vertical overlap uses this frame's ball y (after the wall snap) and this frame's paddle y:
+`y + 7 >= paddle_y` and `y <= paddle_y + 111`.
+
+### Practice wall
+
+In practice mode (`right_is_wall` = 1) there is no right paddle. A full-height 1 px wall line is
+drawn at x = 639. The ball snaps to x = 631 (right edge at 638), `dx` flips, `dy` stays, and the
+event is `wall_hit`, not `paddle_hit` (wall hits don't count toward speed steps, REQ-MOD-02).
+
+### Out
+
+After a miss the ball keeps flying until it is fully off the screen (REQ-GAM-06):
+
+| Event | When |
+|---|---|
+| `out_left` | `x + 7 < 0`, so `x <= -8` |
+| `out_right` | `x > 639` |
+
+The ball raises the out event once, then stops and waits for `serve` (interfaces.md).
+
+### Order inside one update
+
+1. `x_new = x + dx`, `y_new = y + dy`.
+2. Walls: snap `y` and flip `dy` if needed.
+3. Paddles (or the practice wall): test with old x, `x_new` and the snapped y. On a hit, snap x and
+   load the new `dx`, `dy`.
+4. Out: test the final x.
+5. Store x and y, raise the events, pulse `done`.
+
+## Hit angle
+
+Where the ball lands on the paddle sets the new angle: flat near the center, steep near the ends.
+8 zones, steepest angle 60 degrees, spaced evenly. There is no dead-flat zone, so the ball always
+leaves a paddle with some slope (REQ-BAL-05, REQ-BAL-07).
+
+The hit offset is `y + 7 - paddle_y`, from 0 (ball just touching the paddle's top) to 118 (ball's
+top on the paddle's last row). It is found with compares, no division:
+
+| Zone | Offset | Angle | Direction | tan(angle) = dy / dx |
+|---|---|---|---|---|
+| 0 | 0 to 14 | 60.0 | up | 1.732 |
+| 1 | 15 to 29 | 42.9 | up | 0.927 |
+| 2 | 30 to 44 | 25.7 | up | 0.482 |
+| 3 | 45 to 58 | 8.6 | up | 0.151 |
+| 4 | 59 to 73 | 8.6 | down | 0.151 |
+| 5 | 74 to 88 | 25.7 | down | 0.482 |
+| 6 | 89 to 103 | 42.9 | down | 0.927 |
+| 7 | 104 to 118 | 60.0 | down | 1.732 |
+
+The speed is the horizontal speed `dx`, so the crossing time never depends on the angle. The angle
+only sets `dy = dx x tan(angle)`, with the sign from the direction (up = negative). A steep shot
+moves faster overall, not slower across.
+
+**Width check.** At the top speed of 10, zone 0 and 7 give `dy = 17.3`, which doesn't fit the
+5 . 4 velocity format (max 15.9375). So `dy` gets one more whole bit: **signed 10 bits, 6 . 4, -32
+to 31.9375 px/frame**. `dx` stays 9 bits.
+
+### Nudge from a moving paddle
+
+A paddle moving at the moment of the hit pushes the ball further its way (REQ-BAL-06). The paddle's
+`vel` (how far it moved this frame, + is down) is added to the table's dy:
+
+```
+dy_new = dy_table + vel / 4        (vel / 4 is an arithmetic shift right by 2, no multiplier)
+```
+
+`vel` and `dy` both count + as down, so the signs line up. A paddle stopped at an edge reports
+`vel = 0`, so it adds nothing.
+
+Then clamp: `dy_new` is limited to `+- dx x 1.732`, the zone 0 and 7 value at the current speed,
+which the angle table already computes. So 60 degrees stays the hard limit with or without a nudge,
+and `dy` can never overflow.
+
+How strong it feels, with the paddle at about 6 px/frame (`vel / 4` = 1.5):
+
+| Ball speed | Extra angle from the nudge alone |
+|---|---|
+| Start, dx = 4 | about 21 degrees |
+| Top, dx = 10 | about 8.5 degrees |
+
+The nudge matters most early in a rally and less as the ball speeds up.
+
+## Speed steps
+
+Every 5 paddle hits in a rally the ball moves up one speed level (REQ-BAL-08). The steps get smaller
+and stop at 10 (REQ-BAL-09). A serve always starts back at level 0 with the hit count at 0
+(REQ-BAL-11). In practice mode only paddle hits count, wall hits don't (REQ-MOD-02).
+
+The ball keeps two small counters: hits since the last level-up (0 to 4) and the level (0 to 6,
+stops at 6). No division by 5 is needed.
+
+All `dy` values are worked out ahead of time and stored as a constant table in `pong_pkg`, so the
+RTL has no multiplier. Values are in 1/16 px per frame (the raw 4-fraction-bit number), with the
+px/frame value in brackets. Sign: up is negative.
+
+| Level | After hits | dx | Zones 3, 4 (8.6 deg) | Zones 2, 5 (25.7 deg) | Zones 1, 6 (42.9 deg) | Zones 0, 7 (60 deg) |
+|---|---|---|---|---|---|---|
+| 0 | serve | 64 (4) | 10 (0.625) | 31 (1.9375) | 59 (3.6875) | 111 (6.9375) |
+| 1 | 5 | 96 (6) | 14 (0.875) | 46 (2.875) | 89 (5.5625) | 166 (10.375) |
+| 2 | 10 | 120 (7.5) | 18 (1.125) | 58 (3.625) | 111 (6.9375) | 208 (13.0) |
+| 3 | 15 | 136 (8.5) | 20 (1.25) | 65 (4.0625) | 126 (7.875) | 236 (14.75) |
+| 4 | 20 | 148 (9.25) | 22 (1.375) | 71 (4.4375) | 137 (8.5625) | 256 (16.0) |
+| 5 | 25 | 156 (9.75) | 24 (1.5) | 75 (4.6875) | 145 (9.0625) | 270 (16.875) |
+| 6 | 30 | 160 (10) | 24 (1.5) | 77 (4.8125) | 148 (9.25) | 277 (17.3125) |
+
+The last column is also the nudge clamp for that level. The biggest value, 277, fits the 10-bit
+signed `dy` (max 511).
+
+## On a paddle hit, all together
+
+1. Snap x to the face (28 or 604) and flip the sign of `dx`.
+2. Count the hit. Every 5th hit raises the level (up to 6), and `dx` takes the level's value.
+3. Find the zone from `y + 7 - paddle_y`.
+4. `dy` = the table value for this level and zone, with the zone's sign.
+5. Add the nudge `vel / 4`, then clamp to the level's 60 degree value.
+6. Raise `paddle_hit`.
