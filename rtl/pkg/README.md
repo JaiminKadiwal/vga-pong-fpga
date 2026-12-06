@@ -62,9 +62,9 @@ Positions are the top-left pixel of the object.
 | Hold time for menu and exit | 60 frames (`HOLD_FRAMES`) | decision 011 |
 | Points to win | 7 | spec REQ-MOD-01, REQ-MOD-07 |
 | Score display limit | 99 | spec REQ-MOD-03 |
-| Serve pause | TBD-8 | spec section 4 |
-| First serve direction | TBD-9 | spec section 4 |
-| Serve angle | TBD-13 | spec section 4 |
+| Serve pause | 90 frames | decision 016 |
+| First serve direction | toward P1 (`serve_dir` = 0) | decision 016 |
+| Serve dy (raw, 1/16 px) | 7, sign from `serve_up` | decision 016 |
 
 ### Types and records
 
@@ -82,4 +82,5 @@ All in [docs/interfaces.md](../../docs/interfaces.md), section "Records in pong_
 | Scores | unsigned(6 downto 0) | interfaces.md Records |
 | Buttons `held` | std_logic_vector(3 downto 0), bit 0 = P1 up, 1 = P1 down, 2 = P2 up, 3 = P2 down | interfaces.md |
 
-The TBD rows can go in with a placeholder value now. Changing them later is a one-line edit here.
+The serve rows were decided on 2026-12-06. `pong_pkg.vhd` already holds provisional names for what
+`game_fsm`, `paddle` and `ball` use (marked in its header). Renaming is fine, but the same names change in those three blocks too. The TBD rows can go in with a placeholder value now. Changing them later is a one-line edit here.

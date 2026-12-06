@@ -27,7 +27,7 @@ it back to `block_diagram.png`.
 | `clocking` | platform | MMCM, 12 MHz in, 25.175 MHz out, `locked` |
 | `buttons` | platform | Invert, sync and debounce the 4 buttons. Outputs `held(3:0)`, 1 while each button is pressed. |
 | `vga_timing` | video | `hcount`, `vcount`, syncs, `blank`, `frame_tick` |
-| `game_fsm` | game | Menu, serve, play, game over. Owns mode, scores, best rally. Times button holds for the menu and the exit with one frame counter. Decides what each ball event means. |
+| `game_fsm` | game | Menu, serve, play, game over. Owns mode, scores, best rally. Times button holds and the serve pause with two frame counters (decision 018). Owns every serve rule. Decides what each ball event means. |
 | `paddle` (x2) | game | Moves on `frame_tick` from up/down at a constant speed, stops at the edges. Takes a `max_speed` input. |
 | `cpu_player` | game | Makes fake up/down for the right paddle in vs computer mode. Aims at where the ball was a few frames ago. One difficulty: the delay and the paddle `max_speed` are fixed. |
 | `ball` | game | Position, velocity, speed steps, bounces, hit angle. Reports events only: `paddle_hit`, `wall_hit`, `out_left`, `out_right`. Knows nothing about modes except `right_is_wall` (practice). |
@@ -59,10 +59,10 @@ board's own two buttons are not used.
 
 ## Not decided yet
 
-- FSM states in detail, serve pause, first serve direction and serve angle: game_fsm design doc.
 - Computer player speed cap and reaction delay.
 - Screen layout, digit size and pixel pipeline delay: renderer design doc.
 - Resource estimate: after the block designs.
 
 Decided in their own docs: ball sizes, number format, bounces, angle table and speed steps in
-[ball.md](ball.md); paddle speed in decision 014; hit angle rule in decision 015.
+[ball.md](ball.md); paddle speed in decision 014; hit angle rule in decision 015; FSM states, arrows and the serve in
+[game_fsm.md](game_fsm.md) and decision 016.

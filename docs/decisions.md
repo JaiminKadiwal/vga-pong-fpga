@@ -114,7 +114,8 @@ everything else is done by holding buttons:
   2 PLAYER is picked at power-up, so START always has something to start.
 - Holding all four buttons for about 1 s during play exits to the menu. While all four are held,
   both paddles stay still, since up and down together means stop.
-- On the winner screen, holding any one button for about 1 s goes back to the menu.
+- On the winner screen, holding any one button for about 1 s goes back to the menu. **Changed by
+  017:** it now takes all four.
 
 Three rules make this safe:
 - **Only a pattern that stays the same counts.** The FSM counts frames while `held` doesn't change
@@ -223,3 +224,34 @@ equal to dx, so the limit is just `+- dx`.
 
 Known side effect: about 1 in 8 hits ends at the 45 degree clamp. All the angles between 0 and 45
 still happen in normal play.
+
+## 016: The serve
+
+- **Pause: 90 frames (1.5 s).** A paddle crosses the whole field in 46 frames, so 90 leaves every
+  player time to line up. Longer would feel slow next to the 2.4 s the serve takes to cross.
+- **First serve of a match: toward P1.** Random would need a random source the design doesn't have.
+  P1 is the left paddle, so this is the same direction practice always serves, and in vs computer
+  the human gets the first ball.
+- **Angle: dy = 7 raw (about 6 degrees).** It reuses the level 0 entry for zones 3 and 4 in the
+  ball.md table, so there is no new constant. The playtest used about 9 degrees (dy = 10), which isn't
+  in the table. At 6 degrees the ball drifts about 63 px on its way across, so it never touches a
+  wall before the paddle.
+- **Up and down alternate.** `game_fsm` keeps the bit and sends it to the ball on a new port,
+  `serve_up`, so every serve rule (when, which side, up or down) sits in one block. The ball just
+  does what it's told.
+
+## 017: Leave the winner screen with all four buttons
+
+Decision 011 used any one button. Now leaving the winner screen takes all four, the same gesture as
+leaving a match, so "all four = leave" holds everywhere except the menu. It also makes it very
+unlikely that someone still holding a paddle button skips the winner screen by accident.
+
+The release rule from 011 still applies, and entering WINNER still sets it. Without it, players who
+were already holding all four to exit when the 7th point landed would carry their hold count into
+WINNER and skip it a moment later.
+
+## 018: Two frame counters in game_fsm
+
+011 said the FSM needs one frame counter. It needs two: one for button holds (to 60, 6 bits) and one
+for the serve pause (to 90, 7 bits). In SERVE both run at once, because a player can start the exit
+hold during the pause. The cost is about 13 flip-flops.

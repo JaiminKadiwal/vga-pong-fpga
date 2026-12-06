@@ -115,6 +115,7 @@ vs computer mode. `max_speed` comes from the mode too.
 | `freeze` | in | std_logic | Level. 1 = stay still. |
 | `serve` | in | std_logic | Pulse. Latched until the next update, which recenters the ball at start speed and hit count 0. Serve wins over `freeze`. |
 | `serve_dir` | in | std_logic | Level. 0 = toward left, 1 = toward right. |
+| `serve_up` | in | std_logic | Level. 1 = serve with dy = -7 raw (up), 0 = dy = +7 (down). Read on a serve update. |
 | `right_is_wall` | in | std_logic | Level. 1 in practice mode. |
 | `paddle_l_y`, `paddle_r_y` | in | unsigned(8 downto 0) | This frame's paddle positions |
 | `paddle_l_vel`, `paddle_r_vel` | in | signed(4 downto 0) | This frame's paddle movement |
@@ -140,7 +141,7 @@ Event rules:
 | `freeze_paddles` | out | std_logic | Level, to both paddles |
 | `recenter` | out | std_logic | Pulse, to both paddles, at the start of every match |
 | `freeze_ball` | out | std_logic | Level, to the ball |
-| `serve`, `serve_dir` | out | std_logic | See ball |
+| `serve`, `serve_dir`, `serve_up` | out | std_logic | See ball |
 | `right_is_wall` | out | std_logic | Level |
 | `mode` | out | `mode_t` | Level |
 | `ui` | out | `ui_state_t` | Level. Everything the renderer needs from the FSM. |
@@ -148,11 +149,12 @@ Event rules:
 Button holds (decision 011):
 - The FSM reads `held` once per update. A hold counts when the same pattern stays held for
   `HOLD_FRAMES` updates in a row (60, about 1 s). If the pattern changes, the count starts over.
-- In MENU and WINNER only a pattern with exactly one button acts. In GAME only all four acts (exit).
+- In MENU only a pattern with exactly one button acts. In GAME and WINNER only all four acts
+  (decision 017).
   Every other pattern does nothing.
 - After any action, nothing acts again until `held` is all zeros. Entering WINNER counts as an
-  action too: players are usually still holding a button when the last point is scored, and
-  without this the winner screen would be dismissed at once.
+  action too: players may already be holding all four to exit when the last point is scored, and
+  without this the winner screen would be dismissed a moment later.
 - No press can be missed: a debounced press lasts at least 42 ms, longer than one frame (16.7 ms),
   and a hold is 60 frames anyway. The paddles read `held` the same way, every frame.
 

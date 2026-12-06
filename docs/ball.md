@@ -199,7 +199,7 @@ The nudge matters most early in a rally and less as the ball speeds up.
 
 Every 5 paddle hits in a rally the ball moves up one speed level (REQ-BAL-08). The steps get smaller
 and stop at 10 (REQ-BAL-09). A serve always starts back at level 0 with the hit count at 0
-(REQ-BAL-11). In practice mode only paddle hits count, wall hits don't (REQ-MOD-02).
+(REQ-BAL-11), with dy = 7 raw, up or down from `serve_up` (decision 016). In practice mode only paddle hits count, wall hits don't (REQ-MOD-02).
 
 The ball keeps two small counters: hits since the last level-up (0 to 4) and the level (0 to 6,
 stops at 6). No division by 5 is needed.

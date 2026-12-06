@@ -1,4 +1,196 @@
 -- game_fsm
--- Menu, difficulty menu, serve, play, game over. Keeps button presses pending
--- until its update. Decides what each ball event means. Design doc first: docs/game_fsm.md.
+-- Menu, serve, play, winner. Times button holds and the serve pause, decides what each
+-- ball event means, and owns every serve rule.
+-- Design: docs/game_fsm.md
 -- Ports and timing: docs/interfaces.md
+
+library IEEE;
+use IEEE.std_logic_1164.all;
+use IEEE.numeric_std.all;
+use work.pong_pkg.all;
+
+entity game_fsm is
+    port (
+        clk : in std_logic;
+        locked : in std_logic; --0 = clock not stable, stay in the menu
+        start : in std_logic; --ball's done, one update per frame
+        events : in ball_events_t; --only valid with start
+        held : in std_logic_vector(3 downto 0); --0 P1 up, 1 P1 down, 2 P2 up, 3 P2 down
+        freeze_paddles : out std_logic;
+        freeze_ball : out std_logic;
+        recenter : out std_logic; --pulse, paddles back to the middle
+        serve : out std_logic; --pulse, ball back to the center at start speed
+        serve_dir : out std_logic; --0 toward left, 1 toward right
+        serve_up : out std_logic; --1 serve goes up, 0 down
+        right_is_wall : out std_logic; --practice only
+        mode : out mode_t;
+        ui : out ui_state_t
+    );
+end entity;
+
+architecture arch of game_fsm is
+    type state_t is (ST_MENU, ST_SERVE, ST_PLAY, ST_WINNER);
+    signal state : state_t := ST_MENU;
+
+    signal menu_sel : mode_t := TWO_PLAYER; --2 PLAYER is picked at power-up
+    signal mode_r : mode_t := TWO_PLAYER;
+    signal score_l, score_r : unsigned(6 downto 0) := (others => '0'); --practice: streak, best
+    signal winner_r : std_logic := '0'; --0 left, 1 right
+    signal serve_dir_r : std_logic := '0';
+    signal serve_up_r : std_logic := '0'; --flips every serve, never reset
+
+    signal pause_cnt : unsigned(6 downto 0) := (others => '0'); --serve pause, to 90
+    signal hold_cnt : unsigned(5 downto 0) := (others => '0'); --button hold, to 60
+    signal held_last : std_logic_vector(3 downto 0) := (others => '0'); --pattern from last update
+    signal wait_release : std_logic := '0'; --1 = buttons do nothing until all are let go
+    signal hold_done : std_logic;
+
+    -- true when exactly one button is down (menu only acts on these)
+    function one_button(b : std_logic_vector(3 downto 0)) return boolean is
+    begin
+        return b = "0001" or b = "0010" or b = "0100" or b = "1000";
+    end function;
+
+begin
+    -- Same pattern held for HOLD_FRAMES updates in a row, this one included
+    hold_done <= '1' when (wait_release = '0') and (held /= "0000") and (held = held_last)
+                 and (hold_cnt = HOLD_FRAMES - 1) else '0';
+
+    process (clk)
+    begin
+        if rising_edge(clk) then
+            recenter <= '0'; --pulses, high for one clock only
+            serve <= '0';
+
+            if locked = '0' then
+                state <= ST_MENU;
+            elsif start = '1' then
+                -- Hold counter, same in every state
+                if wait_release = '1' then
+                    if held = "0000" then
+                        wait_release <= '0';
+                    end if;
+                    hold_cnt <= (others => '0');
+                elsif (held /= held_last) or (held = "0000") then
+                    hold_cnt <= to_unsigned(1, hold_cnt'length); --first update with this pattern
+                elsif hold_done = '1' then
+                    hold_cnt <= (others => '0');
+                else
+                    hold_cnt <= hold_cnt + 1;
+                end if;
+                held_last <= held;
+
+                case state is
+                    when ST_MENU =>
+                        if (hold_done = '1') and one_button(held) then
+                            wait_release <= '1';
+                            if held(3) = '1' then --START: new match
+                                state <= ST_SERVE;
+                                mode_r <= menu_sel;
+                                score_l <= (others => '0');
+                                score_r <= (others => '0');
+                                pause_cnt <= (others => '0');
+                                serve_dir_r <= '0'; --first serve toward P1
+                                recenter <= '1';
+                                serve <= '1';
+                            elsif held(0) = '1' then
+                                menu_sel <= PRACTICE;
+                            elsif held(1) = '1' then
+                                menu_sel <= VS_CPU;
+                            else
+                                menu_sel <= TWO_PLAYER;
+                            end if;
+                        end if;
+
+                    when ST_SERVE =>
+                        if (hold_done = '1') and (held = "1111") then --exit
+                            state <= ST_MENU;
+                            wait_release <= '1';
+                        elsif pause_cnt = SERVE_FRAMES - 1 then
+                            state <= ST_PLAY;
+                        else
+                            pause_cnt <= pause_cnt + 1;
+                        end if;
+
+                    when ST_PLAY =>
+                        if (hold_done = '1') and (held = "1111") then --exit
+                            state <= ST_MENU;
+                            wait_release <= '1';
+                        elsif (events.out_left = '1') or (events.out_right = '1') then
+                            -- Score
+                            if mode_r = PRACTICE then
+                                if score_l > score_r then --keep the best streak
+                                    score_r <= score_l;
+                                end if;
+                                score_l <= (others => '0'); --a miss ends the streak
+                            elsif events.out_right = '1' then
+                                score_l <= score_l + 1; --point for left
+                            else
+                                score_r <= score_r + 1; --point for right
+                            end if;
+
+                            -- Next state. Scores still hold the old value here, so 6 means this point makes 7
+                            if (mode_r /= PRACTICE) and
+                               (((events.out_right = '1') and (score_l = WIN_POINTS - 1)) or
+                                ((events.out_left = '1') and (score_r = WIN_POINTS - 1))) then
+                                state <= ST_WINNER;
+                                winner_r <= events.out_left; --out on the left means right won
+                                wait_release <= '1'; --a hold from play can't skip this screen
+                            else
+                                state <= ST_SERVE;
+                                serve <= '1';
+                                serve_dir_r <= events.out_right; --toward whoever lost the point
+                                serve_up_r <= not serve_up_r;
+                                pause_cnt <= (others => '0');
+                            end if;
+                        elsif (events.paddle_hit = '1') and (mode_r = PRACTICE) then
+                            if score_l < SCORE_MAX then
+                                score_l <= score_l + 1; --streak grows, stops at 99
+                            end if;
+                        end if;
+
+                    when ST_WINNER =>
+                        if (hold_done = '1') and (held = "1111") then
+                            state <= ST_MENU;
+                            wait_release <= '1';
+                        end if;
+                end case;
+            end if;
+
+            -- Outputs, registered from the state above (one clock behind it)
+            case state is
+                when ST_MENU =>
+                    freeze_paddles <= '1';
+                    freeze_ball <= '1';
+                    ui.screen <= MENU;
+                when ST_SERVE =>
+                    freeze_paddles <= '0'; --players can line up
+                    freeze_ball <= '1';
+                    ui.screen <= GAME;
+                when ST_PLAY =>
+                    freeze_paddles <= '0';
+                    freeze_ball <= '0';
+                    ui.screen <= GAME;
+                when ST_WINNER =>
+                    freeze_paddles <= '1';
+                    freeze_ball <= '1';
+                    ui.screen <= WINNER;
+            end case;
+
+            if mode_r = PRACTICE then
+                right_is_wall <= '1';
+            else
+                right_is_wall <= '0';
+            end if;
+
+            serve_dir <= serve_dir_r;
+            serve_up <= serve_up_r;
+            mode <= mode_r;
+            ui.menu_sel <= menu_sel;
+            ui.mode <= mode_r;
+            ui.score_l <= score_l;
+            ui.score_r <= score_r;
+            ui.winner <= winner_r;
+        end if;
+    end process;
+end architecture;

@@ -99,7 +99,7 @@ Values written as `TBD-n` are not decided yet; see section 4.
 | REQ-SCR-02 | Score digits shall be at least TBD-10 px tall and readable from 2 m. |
 | REQ-SCR-03 | The score shown shall update within one frame of a point. |
 | REQ-SCR-04 | When a player reaches 7 points the game shall show a winner screen naming the winner and the final score. No more points are scored after that. |
-| REQ-SCR-05 | On the winner screen, holding any one button for TBD-12 shall return to the menu. |
+| REQ-SCR-05 | On the winner screen, holding all four buttons together for TBD-12 shall return to the menu. |
 
 ### System (SYS)
 
@@ -133,9 +133,9 @@ Values written as `TBD-n` are not decided yet; see section 4.
 | TBD-5 | Ball size | Decided: 8 px (ball.md). |
 | TBD-6 | Number of distinct bends, and the steepest angle | Decided: 8 zones, steepest angle 45 degrees, plus the paddle nudge (ball.md, decision 015). |
 | TBD-7 | Start speed, step sizes, max ball speed | Decided: 4, 6, 7.5, 8.5, 9.25, 9.75, 10 px/frame horizontal (ball.md). Max 10 is under the 12 px paddle width, so REQ-BAL-10 holds. |
-| TBD-8 | Pause before a serve | |
-| TBD-9 | Direction of the first serve of a match | For example, toward P1, or random. |
+| TBD-8 | Pause before a serve | Decided: 90 frames, 1.5 s (decision 016). |
+| TBD-9 | Direction of the first serve of a match | Decided: toward P1 (decision 016). |
 | TBD-10 | Digit height | |
 | TBD-11 | Max time from power-up to menu | Flash load time is the main part. |
 | TBD-12 | Hold time for menu and exit actions | About 1 s (60 frames). Long enough that it never happens by accident in a rally. |
-| TBD-13 | Ball angle at a serve | The playtest uses a small angle (about 9 degrees), alternating up and down. |
+| TBD-13 | Ball angle at a serve | Decided: dy = 7 raw (about 6 degrees), alternating up and down (decision 016). |
