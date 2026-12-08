@@ -1,2 +1,0 @@
-# Keep the browser playtest out of GitHub's language bar, so it shows the VHDL
-tools/playtest/** linguist-vendored

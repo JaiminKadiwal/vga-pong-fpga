@@ -29,7 +29,7 @@ frame_tick ─▶ cpu_player, paddle L, paddle R ─▶ paddle_done ─▶ ball 
 - Every block in the chain always raises its `done`, even when frozen. A frozen block just doesn't
   move. The chain never stops.
 - Both paddles finish a fixed number of clocks after `start`, the same for both. `paddle_done` is
-  paddle L's `done`. The testbench checks that paddle R's `done` comes on the same clock.
+  paddle L's `done`. Paddle R's `done` comes on the same clock.
 - `cpu_player` and the paddles start on the same pulse, so the paddle uses the CPU's command from
   the previous frame. With the CPU looking at last frame's ball, its reaction is 2 frames behind,
   plus its fixed extra delay (decision 012). The CPU's first command after power-up is neither up nor

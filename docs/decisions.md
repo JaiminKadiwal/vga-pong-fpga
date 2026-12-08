@@ -70,7 +70,7 @@ must line up to the same clock as the syncs (see Pixel pipeline in arch.md).
 Each frame runs in order: paddles, then ball, then FSM. Each block gets a `start` pulse and answers
 with a `done` pulse, and the next block starts on that `done`. This costs a little more logic than
 updating everyone on the same tick, but the ball always checks hits against this frame's paddles,
-and the order is fixed, so a testbench can predict every frame exactly.
+and the order is fixed, so every frame is predictable.
 
 ## 008: Sub-pixel position stays inside the ball
 

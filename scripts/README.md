@@ -1,4 +1,4 @@
 # scripts
 
-Tcl and PowerShell scripts: build the bitstream from scratch (Vivado non-project mode),
-run all simulations, program the flash. The Vivado project is never committed.
+`build.tcl` makes the Vivado project from the repo sources and builds it to a bitstream.
+The Vivado project is never committed. See the top README for the command.

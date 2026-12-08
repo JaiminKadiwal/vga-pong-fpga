@@ -9,7 +9,6 @@
 # Our design. Inside these files "work" means this library.
 pong.files = [
   'rtl/**/*.vhd',
-  'tb/**/*.vhd',
 ]
 
 # Xilinx primitives (MMCME2_BASE in clocking.vhd). Path is for Vivado 2026.1.

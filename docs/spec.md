@@ -1,6 +1,7 @@
 # VGA Pong: requirements spec
 
-Version 0.4, 2026-12-04. Status: draft, open items listed at the end.
+Version 0.5, 2026-12-08. Status: implemented; two items are measured on the board (section 4).
+Changes from 0.4: every size, speed and time decided, welcome screen added, optional extensions dropped.
 Changes from 0.3: constant paddle speed (no ramp), the ball keeps its incoming angle and the hit
 zone bends it, steepest angle 45 degrees, serve angle added as TBD-13.
 Changes from 0.2 to 0.3: four buttons instead of six, a 2 x 2 hold menu, exit by holding all four
@@ -70,7 +71,7 @@ Values written as `TBD-n` are not decided yet; see section 4.
 
 | ID | Requirement |
 |---|---|
-| REQ-GAM-01 | At power-up and after an exit the game shall show a menu with four labels in a 2 x 2 grid, laid out like the buttons: PRACTICE top left (P1 up), VS COMPUTER bottom left (P1 down), 2 PLAYER top right (P2 up), START bottom right (P2 down). |
+| REQ-GAM-01 | At power-up the game shall show a welcome screen; any button press moves on to the menu. After an exit the game shall show the menu. The menu has four labels in a 2 x 2 grid, laid out like the buttons: PRACTICE top left (P1 up), VS COMPUTER bottom left (P1 down), 2 PLAYER top right (P2 up), START bottom right (P2 down). |
 | REQ-GAM-02 | In the menu, holding one button for TBD-12 shall act on its label: a mode label becomes highlighted, and START begins the highlighted mode. 2 PLAYER is highlighted at power-up. |
 | REQ-GAM-03 | In the menu, holding two or more buttons at the same time shall do nothing. |
 | REQ-GAM-04 | Each rally shall start with the ball in the center, still for TBD-8 s, then moving toward the player who lost the last point. Paddles may move during this pause. |
@@ -105,7 +106,7 @@ Values written as `TBD-n` are not decided yet; see section 4.
 
 | ID | Requirement |
 |---|---|
-| REQ-SYS-01 | The design shall run on the Digilent Cmod A7 35T (xc7a35tcpg236-1) with the course VGA Pmod. |
+| REQ-SYS-01 | The design shall run on the Digilent Cmod A7 35T (xc7a35tcpg236-1) with a VGA Pmod (2 bits per color). |
 | REQ-SYS-02 | The design shall be stored in the board's flash and start by itself at power-up. |
 | REQ-SYS-03 | The game shall be fully playable with only the board, the buttons, a VGA monitor and USB power. |
 | REQ-SYS-04 | The game shall reach the menu within TBD-11 s of power-up. |
@@ -116,18 +117,15 @@ Values written as `TBD-n` are not decided yet; see section 4.
 |---|---|
 | OUT-01 | Sound. |
 | OUT-02 | Pause. |
-| OUT-03 | Wireless controller over BLE (optional extension, not part of this spec). |
-| OUT-04 | Saved high scores (optional extension). |
-| OUT-05 | Neural network opponent (optional extension; it would only replace the vs computer logic). |
-| OUT-06 | Colors other than white on black. |
-| OUT-07 | Choosing sides in 1-player modes. |
-| OUT-08 | Difficulty levels for vs computer. |
+| OUT-03 | Colors other than white on black. |
+| OUT-04 | Choosing sides in 1-player modes. |
+| OUT-05 | Difficulty levels for vs computer. |
 
 ## 4. Open items
 
 | ID | Question | Notes |
 |---|---|---|
-| TBD-1 | Max button response time | Debounce filter time sets the floor; about 50 ms feels instant. |
+| TBD-1 | Max button response time | Set by the debounce filter. Measured on the board; about 50 ms feels instant. |
 | TBD-2 | Paddle speed | Decided: constant 8 px per frame (decision 014). |
 | TBD-3, TBD-4 | Paddle height and width | Decided: 112 x 12 px (ball.md). |
 | TBD-5 | Ball size | Decided: 8 px (ball.md). |
@@ -135,7 +133,7 @@ Values written as `TBD-n` are not decided yet; see section 4.
 | TBD-7 | Start speed, step sizes, max ball speed | Decided: 4, 6, 7.5, 8.5, 9.25, 9.75, 10 px/frame horizontal (ball.md). Max 10 is under the 12 px paddle width, so REQ-BAL-10 holds. |
 | TBD-8 | Pause before a serve | Decided: 90 frames, 1.5 s (decision 016). |
 | TBD-9 | Direction of the first serve of a match | Decided: toward P1 (decision 016). |
-| TBD-10 | Digit height | |
-| TBD-11 | Max time from power-up to menu | Flash load time is the main part. |
+| TBD-10 | Digit height | Decided: 21 px in play (5 x 7 font at 3x), 56 px on the winner screen (8x). |
+| TBD-11 | Max time from power-up to menu | Set by the flash load time. Measured on the board. |
 | TBD-12 | Hold time for menu and exit actions | About 1 s (60 frames). Long enough that it never happens by accident in a rally. |
 | TBD-13 | Ball angle at a serve | Decided: dy = 7 raw (about 6 degrees), alternating up and down (decision 016). |

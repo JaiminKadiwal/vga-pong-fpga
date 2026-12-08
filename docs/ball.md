@@ -1,7 +1,7 @@
 # Ball design
 
 Every number the ball needs: sizes, speeds, the number format, how it bounces and how a paddle hit
-sets its angle. The ball RTL and its testbench both follow this file.
+sets its angle. The ball RTL follows this file.
 
 ## Sizes
 

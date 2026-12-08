@@ -1,14 +1,14 @@
 # game_fsm design
 
-The game's rules live here: the states, what moves each arrow, and what changes on it. The RTL and
-its testbench both follow this file. Ports are in [interfaces.md](interfaces.md).
+The game's rules live here: the states, what moves each arrow, and what changes on it. The RTL follows
+this file. Ports are in [interfaces.md](interfaces.md).
 
 The FSM runs once per frame, on `start` (the ball's `done`). Everything below happens on that one
 update, never in between.
 
 ## States
 
-Diagram: [img/game_fsm.drawio](img/game_fsm.drawio).
+Diagram: part 2 of [img/flow.png](img/flow.png).
 
 | State | Meaning | `freeze_paddles` | `freeze_ball` | `ui.screen` |
 |---|---|---|---|---|
