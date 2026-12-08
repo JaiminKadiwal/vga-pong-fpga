@@ -368,10 +368,12 @@ package graphics_pkg is
         CHAR_M, CHAR_E, CHAR_N, CHAR_U
     );
 
-    constant MSG_SINGLE_PLAYER : message_t(0 to 12) := (
-        CHAR_S, CHAR_I, CHAR_N, CHAR_G, CHAR_L, CHAR_E,
-        CHAR_BLANK,
-        CHAR_P, CHAR_L, CHAR_A, CHAR_Y, CHAR_E, CHAR_R
+    constant MSG_PRACTICE : message_t(0 to 7) := (
+        CHAR_P, CHAR_R, CHAR_A, CHAR_C, CHAR_T, CHAR_I, CHAR_C, CHAR_E
+    );
+
+    constant MSG_START : message_t(0 to 4) := (
+        CHAR_S, CHAR_T, CHAR_A, CHAR_R, CHAR_T
     );
 
     constant MSG_TWO_PLAYER : message_t(0 to 9) := (
@@ -387,14 +389,12 @@ package graphics_pkg is
         CHAR_U, CHAR_T, CHAR_E, CHAR_R
     );
 
-    constant MSG_SELECT : message_t(0 to 18) := (
+    constant MSG_SELECT : message_t(0 to 14) := (
         CHAR_H, CHAR_O, CHAR_L, CHAR_D,
         CHAR_BLANK,
-        CHAR_B, CHAR_O, CHAR_T, CHAR_H,
+        CHAR_O, CHAR_N, CHAR_E,
         CHAR_BLANK,
-        CHAR_T, CHAR_O,
-        CHAR_BLANK,
-        CHAR_S, CHAR_E, CHAR_L, CHAR_E, CHAR_C, CHAR_T
+        CHAR_B, CHAR_U, CHAR_T, CHAR_T, CHAR_O, CHAR_N
     );
 
     -- Gameplay labels
@@ -456,14 +456,14 @@ package graphics_pkg is
         CHAR_S, CHAR_C, CHAR_O, CHAR_R, CHAR_E
     );
 
-    constant MSG_RETURN_MENU : message_t(0 to 21) := (
+    constant MSG_RETURN_MENU : message_t(0 to 18) := (
         CHAR_H, CHAR_O, CHAR_L, CHAR_D,
         CHAR_BLANK,
-        CHAR_T, CHAR_O,
+        CHAR_A, CHAR_L, CHAR_L,
         CHAR_BLANK,
-        CHAR_R, CHAR_E, CHAR_T, CHAR_U, CHAR_R, CHAR_N,
+        DIGIT_4,
         CHAR_BLANK,
-        CHAR_T, CHAR_O,
+        CHAR_F, CHAR_O, CHAR_R,
         CHAR_BLANK,
         CHAR_M, CHAR_E, CHAR_N, CHAR_U
     );

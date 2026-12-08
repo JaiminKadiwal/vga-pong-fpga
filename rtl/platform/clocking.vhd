@@ -19,6 +19,7 @@ end entity;
 architecture arch of clocking is
     signal locked_raw, meta1 : std_logic := '0'; --Metastability on Lock signal
     signal clkfb : std_logic; --Feedback clock
+    signal clk_i : std_logic; --25.175 MHz inside this block (an out port can't be read)
 begin
 
     -- MMCM: 12 MHz x 50.875 = 610.5 MHz (VCO), / 24.25 = 25.175 MHz on CLKOUT0.
@@ -30,7 +31,7 @@ begin
         REF_JITTER1 => 0.0
         ) port map (
         CLKIN1 => clk_12,
-        CLKOUT0 => clk,
+        CLKOUT0 => clk_i,
         CLKFBOUT => clkfb, -- feedback loop: out and straight back in
         CLKFBIN => clkfb,
         LOCKED => locked_raw,
@@ -38,8 +39,10 @@ begin
         RST => '0'
     );
 
-    process (clk) begin
-        if rising_edge(clk) then
+    clk <= clk_i;
+
+    process (clk_i) begin
+        if rising_edge(clk_i) then
             meta1 <= locked_raw;
             locked <= meta1;
         end if;

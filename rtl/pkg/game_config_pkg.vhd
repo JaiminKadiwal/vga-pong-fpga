@@ -47,6 +47,7 @@ use IEEE.std_logic_1164.all;
 package game_config_pkg is 
 
     -- Playing field
+    -- Score band above the top wall, nothing in the field ever overlaps it
     constant FIELD_TOP : integer := 32;
     constant FIELD_BOTTOM : integer := V_ACTIVE - 20;
     
@@ -57,16 +58,16 @@ package game_config_pkg is
     constant FIELD_HEIGHT : integer := FIELD_BOTTOM - FIELD_TOP;
     
     -- Wall geometry 
-    constant WALL_THICKNESS : integer := 2; 
+    constant WALL_THICKNESS : integer := 2;
     constant TOP_WALL_Y : integer := FIELD_TOP - WALL_THICKNESS; 
     constant BOTTOM_WALL_Y : integer := FIELD_BOTTOM; 
     
     
     
     -- Paddle geometry 
-    constant PADDLE_WIDTH : integer := 10;
-    constant PADDLE_HEIGHT : integer := 64;
-    constant PADDLE_INSET : integer := 24;
+    constant PADDLE_WIDTH : integer := 12;
+    constant PADDLE_HEIGHT : integer := 112;
+    constant PADDLE_INSET : integer := 16;
     
     constant LEFT_PADDLE_X : integer := FIELD_LEFT + PADDLE_INSET;
     constant RIGHT_PADDLE_X : integer := 
@@ -74,9 +75,9 @@ package game_config_pkg is
     
     constant PADDLE_MIN_Y : integer := FIELD_TOP;
     constant PADDLE_MAX_Y: integer := FIELD_BOTTOM - PADDLE_HEIGHT;
-    
+
      -- Initial paddle position
-    constant INIT_PADDLE_Y : integer := 
+    constant INIT_PADDLE_Y : integer :=
         (FIELD_TOP + FIELD_BOTTOM - PADDLE_HEIGHT) / 2;
     
     -- Paddle speeed 
@@ -149,29 +150,39 @@ package game_config_pkg is
         HIT_RANGE - 1;
 
     -- Region starting offsets
+    -- Rounds to nearest, a half rounds down (zone 4 starts at 59, ball.md)
+    constant ZONE_ROUND : integer := PADDLE_REGIONS/2 - 1;
+
     constant ZONE_0_START : integer := 0;
 
     constant ZONE_1_START : integer :=
-        (1*HIT_RANGE + PADDLE_REGIONS/2)/PADDLE_REGIONS;
+        (1*HIT_RANGE + ZONE_ROUND)/PADDLE_REGIONS;
 
     constant ZONE_2_START : integer :=
-        (2*HIT_RANGE + PADDLE_REGIONS/2)/PADDLE_REGIONS;
+        (2*HIT_RANGE + ZONE_ROUND)/PADDLE_REGIONS;
 
     constant ZONE_3_START : integer :=
-        (3*HIT_RANGE + PADDLE_REGIONS/2)/PADDLE_REGIONS;
+        (3*HIT_RANGE + ZONE_ROUND)/PADDLE_REGIONS;
 
     constant ZONE_4_START : integer :=
-        (4*HIT_RANGE + PADDLE_REGIONS/2)/PADDLE_REGIONS;
+        (4*HIT_RANGE + ZONE_ROUND)/PADDLE_REGIONS;
 
     constant ZONE_5_START : integer :=
-        (5*HIT_RANGE + PADDLE_REGIONS/2)/PADDLE_REGIONS;
+        (5*HIT_RANGE + ZONE_ROUND)/PADDLE_REGIONS;
 
     constant ZONE_6_START : integer :=
-        (6*HIT_RANGE + PADDLE_REGIONS/2)/PADDLE_REGIONS;
+        (6*HIT_RANGE + ZONE_ROUND)/PADDLE_REGIONS;
 
     constant ZONE_7_START : integer :=
-        (7*HIT_RANGE + PADDLE_REGIONS/2)/PADDLE_REGIONS;
+        (7*HIT_RANGE + ZONE_ROUND)/PADDLE_REGIONS;
       
+    -- Same starts as a table, so the ball can loop over them
+    type zone_start_t is array (0 to PADDLE_REGIONS-1) of integer;
+    constant ZONE_START : zone_start_t := (
+        ZONE_0_START, ZONE_1_START, ZONE_2_START, ZONE_3_START,
+        ZONE_4_START, ZONE_5_START, ZONE_6_START, ZONE_7_START
+    );
+
     -- Collision influence
     constant ZONE_BEND_SHIFT : integer := 1;
 
@@ -273,6 +284,29 @@ package game_config_pkg is
 
 
 
+    -- Same speeds as tables, indexed by speed level
+    -- Angle columns: 0 small, 1 medium, 2 large, 3 maximum (= horizontal)
+    type level_table_t is array (0 to MAX_SPEED_LEVEL) of integer;
+    type angle_row_t is array (0 to 3) of integer;
+    type angle_table_t is array (0 to MAX_SPEED_LEVEL) of angle_row_t;
+
+    constant BALL_SPEED : level_table_t := (
+        BALL_SPEED_0, BALL_SPEED_1, BALL_SPEED_2, BALL_SPEED_3,
+        BALL_SPEED_4, BALL_SPEED_5, BALL_SPEED_6
+    );
+
+    constant BALL_DY : angle_table_t := (
+        (DY_SMALL_0, DY_MEDIUM_0, DY_LARGE_0, BALL_SPEED_0),
+        (DY_SMALL_1, DY_MEDIUM_1, DY_LARGE_1, BALL_SPEED_1),
+        (DY_SMALL_2, DY_MEDIUM_2, DY_LARGE_2, BALL_SPEED_2),
+        (DY_SMALL_3, DY_MEDIUM_3, DY_LARGE_3, BALL_SPEED_3),
+        (DY_SMALL_4, DY_MEDIUM_4, DY_LARGE_4, BALL_SPEED_4),
+        (DY_SMALL_5, DY_MEDIUM_5, DY_LARGE_5, BALL_SPEED_5),
+        (DY_SMALL_6, DY_MEDIUM_6, DY_LARGE_6, BALL_SPEED_6)
+    );
+
+
+
     -- Computer opponent physics
     constant CPU_PADDLE_SPEED : integer := 5;
     constant CPU_REACTION_FRAMES : integer := 9;
@@ -285,7 +319,6 @@ package game_config_pkg is
     constant INIT_SCORE : integer := 0;
     constant WINNING_SCORE : integer := 7;
     constant MAX_SCORE : integer := 99;
-    constant SCORE_BITS : integer := 7;
     
     -- Serve logic
     constant SERVE_LEFT : std_logic := '0';
@@ -295,7 +328,7 @@ package game_config_pkg is
     -- Initial serve direction and velocity 
     constant SERVE_VX_RAW : integer := BALL_SPEED_0;
     constant SERVE_VY_RAW : integer := DY_SMALL_0;
-    constant INIT_SERVE_UP : std_logic := '1';
+    constant INIT_SERVE_UP : std_logic := '0'; --flips every serve, never reset
     
     --Serve timing 
     constant SERVE_PAUSE_FRAMES : integer := (3*FRAME_RATE_HZ)/2;
@@ -335,7 +368,7 @@ package game_config_pkg is
 
     -- Button timing
     constant SELECT_HOLD_FRAMES : integer := FRAME_RATE_HZ;
-    constant EXIT_HOLD_FRAMES : integer := 3*FRAME_RATE_HZ;
+    constant EXIT_HOLD_FRAMES : integer := FRAME_RATE_HZ;
     constant HOLD_COUNTER_BITS : integer := 8;
 
     

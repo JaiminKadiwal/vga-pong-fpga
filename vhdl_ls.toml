@@ -1,0 +1,20 @@
+# vhdl_ls.toml
+# Tells the VS Code VHDL checker (VHDL-LS) which files belong together.
+# Without it, every file is checked alone, so names from our packages
+# (H_ACTIVE, V_ACTIVE, ...) show as errors even though Vivado builds fine.
+# Vivado does not read this file.
+
+[libraries]
+
+# Our design. Inside these files "work" means this library.
+pong.files = [
+  'rtl/**/*.vhd',
+  'tb/**/*.vhd',
+]
+
+# Xilinx primitives (MMCME2_BASE in clocking.vhd). Path is for Vivado 2026.1.
+UNISIM.files = [
+  'C:/AMDDesignTools/2026.1/data/vhdl/src/unisims/unisim_VCOMP.vhd',
+  'C:/AMDDesignTools/2026.1/data/vhdl/src/unisims/unisim_VPKG.vhd',
+]
+UNISIM.is_third_party = true

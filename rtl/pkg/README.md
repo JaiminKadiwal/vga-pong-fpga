@@ -1,86 +1,35 @@
 # rtl/pkg
 
-Shared VHDL package (`pong_pkg.vhd`). One source of truth: both of us agree on changes here before
-they go in.
+Shared VHDL packages. They only hold names: types, records, constants and a few tables. No
+signals and no logic. Every block declares its own registers and uses these constants for sizes
+and start values, so changing a number is a one-line edit here.
 
-The package only holds names: types, records, constants, and maybe small helper functions. It has
-no signals. Each block declares its own registers and uses these constants for their sizes and start
-values (for example `signal y : unsigned(8 downto 0) := PADDLE_START_Y;`). A start value only loads
-at power-up, so the `serve` and `recenter` logic still resets things for each new match.
+| Package | Holds |
+|---|---|
+| `vga_config_pkg` | 640 x 480 timing numbers, clock rates |
+| `game_types_pkg` | `screen_t` (WELCOME, MENU, GAME, WINNER), `game_mode_t`, `SCORE_BITS`, the records `ball_events_t` and `ui_state_t` |
+| `game_config_pkg` | Field, walls, paddles, ball, fixed point, hit zones, speed and angle tables, serve, scoring, button masks and hold times, computer opponent numbers |
+| `graphics_pkg` | 5 x 7 font (digits and letters) and every on-screen message |
+| `screen_config_pkg` | Colors and where every piece of text and every menu box goes, at what scale |
 
-## Checklist: everything that goes in
+Compile order: `game_types_pkg`, `vga_config_pkg`, `graphics_pkg`, `game_config_pkg`,
+`screen_config_pkg`.
 
-Constant names are up to whoever writes the package. Values come from the file in the last column.
-Positions are the top-left pixel of the object.
+## Main values
 
-### Screen and walls
-
-| Item | Value | From |
-|---|---|---|
-| Visible area | 640 x 480 | spec REQ-VID-01 |
-| Top and bottom wall lines | 1 px thick, at y = 0 and y = 479 | ball.md Sizes |
-| Practice wall line | 1 px, at x = 639 | ball.md Practice wall |
-
-### Paddles
-
-| Item | Value | From |
-|---|---|---|
-| Height x width | 112 x 12 | ball.md Sizes |
-| Left paddle x | 16 (face at 28) | ball.md Sizes |
-| Right paddle x | 612 (face at 611) | ball.md Sizes |
-| Start y (center) | 184 | ball.md Sizes |
-| y range | 0 to 368 (480 - 112) | ball.md Sizes |
-| Speed while held | 8 px/frame, constant | decision 014 |
-| `max_speed` for players | 8 | decision 014 |
-| `max_speed` for the computer | TBD | decision 012 |
-| Computer extra reaction delay | TBD frames | decision 012 |
-
-### Ball
-
-| Item | Value | From |
-|---|---|---|
-| Size | 8 x 8 | ball.md Sizes |
-| Serve position | x = 316, y = 236 | ball.md Sizes |
-| y range | 1 to 471 | ball.md Sizes |
-| Snap x on a paddle hit | 28 (left), 604 (right) | ball.md Paddles |
-| Snap x on the practice wall | 631 | ball.md Practice wall |
-| Out | left when x <= -8, right when x > 639 | ball.md Out |
-| Fraction bits | 4 | ball.md Fixed point |
-| Widths (with fraction) | x signed 15, y unsigned 13, dx signed 9, dy signed 10 | ball.md Fixed point |
-| Hits per speed level | 5 | ball.md Speed steps |
-| Levels | 0 to 6 | ball.md Speed steps |
-| dx per level (raw, 1/16 px) | 64, 96, 120, 136, 148, 156, 160 | ball.md Speed steps |
-| Zone dy table (raw, 7 levels x 4 angles, up to 45 deg) | the table in ball.md (last column = dx) | ball.md Speed steps |
-| Hit rule | dy_in + zone_dy / 2 + nudge, clamp to +- dx | ball.md Hit angle, decision 015 |
-| Paddle nudge | vel / 8 px, raw `dy` + (`vel` shifted left by 1) | ball.md Nudge |
-| Zone starts (hit offset) | 0, 15, 30, 45, 59, 74, 89, 104 (offset runs 0 to 118) | ball.md Hit angle |
-
-### Game
-
-| Item | Value | From |
-|---|---|---|
-| Hold time for menu and exit | 60 frames (`HOLD_FRAMES`) | decision 011 |
-| Points to win | 7 | spec REQ-MOD-01, REQ-MOD-07 |
-| Score display limit | 99 | spec REQ-MOD-03 |
-| Serve pause | 90 frames | decision 016 |
-| First serve direction | toward P1 (`serve_dir` = 0) | decision 016 |
-| Serve dy (raw, 1/16 px) | 7, sign from `serve_up` | decision 016 |
-
-### Types and records
-
-All in [docs/interfaces.md](../../docs/interfaces.md), section "Records in pong_pkg":
-`screen_t`, `mode_t`, `ball_events_t`, `ui_state_t`, `game_state_t`.
-
-### Port widths
-
-| Signal | Type | From |
-|---|---|---|
-| Paddle y, ball y (ports) | unsigned(8 downto 0) | interfaces.md Conventions |
-| Ball x (port) | signed(10 downto 0) | interfaces.md Conventions |
-| `max_speed` | unsigned(3 downto 0) | decision 014 |
-| `vel` | signed(4 downto 0) | decision 014 |
-| Scores | unsigned(6 downto 0) | interfaces.md Records |
-| Buttons `held` | std_logic_vector(3 downto 0), bit 0 = P1 up, 1 = P1 down, 2 = P2 up, 3 = P2 down | interfaces.md |
-
-The serve rows were decided on 2026-12-06. `pong_pkg.vhd` already holds provisional names for what
-`game_fsm`, `paddle` and `ball` use (marked in its header). Renaming is fine, but the same names change in those three blocks too. The TBD rows can go in with a placeholder value now. Changing them later is a one-line edit here.
+| Item | Value |
+|---|---|
+| Score band | rows 0 to 29 |
+| Walls | 2 px, rows 30 to 31 and 460 to 461; practice wall x 638 to 639 |
+| Field | rows 32 to 459 |
+| Paddles | 112 x 12, 16 px from the edge (faces at x 28 and 612), y 32 to 348, start 190, 8 px per frame |
+| Ball | 8 x 8, serve from (316, 242), y 32 to 452 |
+| Hit on a paddle | ball x snaps to 28 (left) or 604 (right); practice wall snap 630 |
+| Out | left when x <= -8, right when x >= 640 |
+| Fixed point | 4 fraction bits; x 11.4 signed, y 9.4, dx 5.4, dy 6.4 |
+| Speed levels | 0 to 6, up one every 5 hits; dx 64, 96, 120, 136, 148, 156, 160 (raw, 1/16 px) |
+| Hit zones | 8, starting at offsets 0, 15, 30, 45, 59, 74, 89, 104 |
+| Bend | zone angle / 2; paddle nudge = vel x 2 raw (vel / 8 px); clamp to 45 degrees |
+| Serve | 90 frame pause, first toward P1, dy 7 raw, up and down alternate |
+| Holds | select 60 frames, exit (all 4) 60 frames |
+| Match | first to 7; scores stop at 99 |

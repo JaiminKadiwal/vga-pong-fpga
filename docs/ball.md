@@ -15,10 +15,10 @@ All in pixels. Positions are the top-left pixel of the object (see interfaces.md
 | Paddle gap from the screen edge | 16 | Room for monitors that crop the edges, and a miss stays visible for a moment |
 | Left paddle x | 16 to 27 | Face (the side the ball hits) at x = 28 |
 | Right paddle x | 612 to 623 | Face at x = 611 (the first free column in front of it) |
-| Paddle start y | 184 | (480 - 112) / 2, vertical center |
-| Ball serve position | x = 316, y = 236 | (640 - 8) / 2, (480 - 8) / 2 |
-| Top and bottom walls | 1 px lines at y = 0 and y = 479, full width | Drawn, so the ball visibly bounces off something. Thickness is one constant in `pong_pkg` |
-| Ball y range | 1 to 471 | The ball never overlaps a wall: top at y >= 1, bottom (`ball_y + 7`) at y <= 478 |
+| Paddle start y | 190 | Centered in the field (rows 32 to 459) |
+| Ball serve position | x = 316, y = 242 | Centered on screen and in the field |
+| Top and bottom walls | 2 px lines at y = 30 to 31 and y = 460 to 461, full width, below the score band | Drawn, so the ball visibly bounces off something. Thickness is `WALL_THICKNESS` in `game_config_pkg` |
+| Ball y range | 32 to 452 | The ball never overlaps a wall: top at y >= 32, bottom (`ball_y + 7`) at y <= 459 |
 
 Contact range: the ball overlaps a paddle when `ball_y + 7 >= paddle_y` and
 `ball_y <= paddle_y + 111`. That is 119 ball positions, from 7 px above the paddle's top to its
@@ -71,8 +71,8 @@ Each frame the ball computes `y_new = y + dy`:
 
 | Case | Test | New y | New dy |
 |---|---|---|---|
-| Top | `y_new < 1` | 1 | `-dy` |
-| Bottom | `y_new > 471` | 471 | `-dy` |
+| Top | `y_new < 32` | 32 | `-dy` |
+| Bottom | `y_new > 452` | 452 | `-dy` |
 | Neither | | `y_new` | `dy` |
 
 `dx` doesn't change.
@@ -104,8 +104,8 @@ Vertical overlap uses this frame's ball y (after the wall snap) and this frame's
 
 ### Practice wall
 
-In practice mode (`right_is_wall` = 1) there is no right paddle. A full-height 1 px wall line is
-drawn at x = 639. The ball snaps to x = 631 (right edge at 638), `dx` flips, `dy` stays, and the
+In practice mode (`right_is_wall` = 1) there is no right paddle. A 2 px wall is
+drawn at x = 638 to 639. The ball snaps to x = 630 (right edge at 637), `dx` flips, `dy` stays, and the
 event is `wall_hit`, not `paddle_hit` (wall hits don't count toward speed steps, REQ-MOD-02).
 
 ### Out
@@ -204,7 +204,7 @@ and stop at 10 (REQ-BAL-09). A serve always starts back at level 0 with the hit 
 The ball keeps two small counters: hits since the last level-up (0 to 4) and the level (0 to 6,
 stops at 6). No division by 5 is needed.
 
-All zone `dy` values are worked out ahead of time and stored as a constant table in `pong_pkg`, so
+All zone `dy` values are worked out ahead of time and stored as a constant table (`BALL_DY`) in `game_config_pkg`, so
 the RTL has no multiplier. Values are in 1/16 px per frame (the raw 4-fraction-bit number), with the
 px/frame value in brackets. Sign: up is negative. The ball uses half of each value (shift right by 1).
 

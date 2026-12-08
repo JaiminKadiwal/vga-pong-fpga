@@ -12,7 +12,7 @@ file, this file wins.
   Ball y is `unsigned(8 downto 0)`, the ball never leaves at the top or bottom.
 - **Widen before you add.** Add sizes and speeds at a width that can't wrap, then compare. A 9 bit
   y of 400 plus the 112 px paddle height is 512, which wraps to 0.
-- Inside the game blocks ports use `unsigned`, `signed`, `std_logic` and records from `pong_pkg`.
+- Inside the game blocks ports use `unsigned`, `signed`, `std_logic` and records from `game_types_pkg`.
   Only `pong_top` ports, which go to real pins, are plain `std_logic` and `std_logic_vector`.
 - Fractions stay inside the ball. Every port carries whole pixels.
 - Clock ports (`clk`) are on every block and left out of the tables below.
@@ -143,12 +143,13 @@ Event rules:
 | `freeze_ball` | out | std_logic | Level, to the ball |
 | `serve`, `serve_dir`, `serve_up` | out | std_logic | See ball |
 | `right_is_wall` | out | std_logic | Level |
-| `mode` | out | `mode_t` | Level |
+| `mode` | out | `game_mode_t` | Level |
 | `ui` | out | `ui_state_t` | Level. Everything the renderer needs from the FSM. |
 
 Button holds (decision 011):
 - The FSM reads `held` once per update. A hold counts when the same pattern stays held for
-  `HOLD_FRAMES` updates in a row (60, about 1 s). If the pattern changes, the count starts over.
+  `SELECT_HOLD_FRAMES` updates in a row (60, about 1 s; exit uses `EXIT_HOLD_FRAMES`, also 60). If the pattern changes, the count starts over.
+- On WELCOME any press goes to MENU, no hold needed.
 - In MENU only a pattern with exactly one button acts. In GAME and WINNER only all four acts
   (decision 017).
   Every other pattern does nothing.
@@ -165,13 +166,16 @@ Freezes: during the serve pause `freeze_ball` = 1 and `freeze_paddles` = 0, so p
 | Port | Dir | Type | Meaning |
 |---|---|---|---|
 | `hcount`, `vcount`, `hsync`, `vsync`, `blank` | in | | From `vga_timing` |
-| `state` | in | `game_state_t` | Positions plus `ui`, bundled in `pong_top` |
+| `ui` | in | `ui_state_t` | Screen, menu choice, mode, scores, winner |
+| `paddle_l_y`, `paddle_r_y` | in | unsigned(8 downto 0) | Paddle tops |
+| `ball_x` | in | signed(10 downto 0) | Ball left edge |
+| `ball_y` | in | unsigned(8 downto 0) | Ball top |
 | `red`, `green`, `blue` | out | std_logic_vector(1 downto 0) | To the VGA Pmod |
 | `hsync_o`, `vsync_o` | out | std_logic | Syncs delayed to match the pixel pipeline |
 
 The ball can be partly off screen when it scores. The renderer only draws pixels inside 640 x 480.
 
-## Records in pong_pkg
+## Records in game_types_pkg
 
 | Record | Field | Type | Meaning |
 |---|---|---|---|
@@ -179,28 +183,23 @@ The ball can be partly off screen when it scores. The renderer only draws pixels
 | | `wall_hit` | std_logic | Ball bounced off top, bottom, or the practice wall. Not used by the FSM yet. |
 | | `out_left` | std_logic | Ball fully past the left edge |
 | | `out_right` | std_logic | Ball fully past the right edge |
-| `ui_state_t` | `screen` | `screen_t` | MENU, GAME or WINNER |
-| | `menu_sel` | `mode_t` | Highlighted mode on the menu. TWO_PLAYER at power-up. |
-| | `mode` | `mode_t` | So the renderer can draw the practice wall and streak labels |
+| `ui_state_t` | `screen` | `screen_t` | WELCOME, MENU, GAME or WINNER |
+| | `menu_sel` | `game_mode_t` | Highlighted mode on the menu. TWO_PLAYER at power-up. |
+| | `mode` | `game_mode_t` | So the renderer can draw the practice wall and streak labels |
 | | `score_l`, `score_r` | unsigned(6 downto 0) | 0 to 99, stop at 99. In practice: current streak and best. |
 | | `winner` | std_logic | 0 = left, 1 = right |
-| `game_state_t` | `paddle_l_y`, `paddle_r_y` | unsigned(8 downto 0) | |
-| | `ball_x` | signed(10 downto 0) | |
-| | `ball_y` | unsigned(8 downto 0) | |
-| | `ui` | `ui_state_t` | |
 
 | Type | Values |
 |---|---|
-| `screen_t` | MENU, GAME, WINNER |
-| `mode_t` | TWO_PLAYER, PRACTICE, VS_CPU |
+| `screen_t` | WELCOME, MENU, GAME, WINNER |
+| `game_mode_t` | PRACTICE, TWO_PLAYER, VS_COMPUTER |
 
 The speed-step hit count lives inside the ball, separate from the displayed scores, so stopping the
 display at 99 never stops the speed steps.
 
 ## Open
 
-- Exact pixel pipeline delays: renderer design doc.
 - `cpu_player` speed cap and delay values (ports are final).
 
-Collision rules, fixed-point format, angle and speed tables are in [ball.md](ball.md). The full
-list of constants for `pong_pkg` is in [rtl/pkg/README.md](../rtl/pkg/README.md).
+Collision rules, fixed-point format, angle and speed tables are in [ball.md](ball.md). The packages and their main
+values are in [rtl/pkg/README.md](../rtl/pkg/README.md).

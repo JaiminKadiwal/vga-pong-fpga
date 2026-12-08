@@ -1,3 +1,6 @@
+library IEEE;
+use IEEE.std_logic_1164.all;
+
 use work.game_config_pkg.all;
 use work.vga_config_pkg.all;
 use work.graphics_pkg.all;
@@ -23,11 +26,12 @@ use work.graphics_pkg.all;
 -- Centered X = (Screen width - Text width) / 2
 -- Centered Y = Region Y + (Region height - Text height) / 2
 --
--- MENU ROWS
--- Row pitch = Row height + Row gap
--- Next row Y = Previous row Y + Row pitch
--- Text X = Row X + (Row width - Text width) / 2
--- Text Y = Row Y + (Row height - Text height) / 2
+-- MENU GRID (2 x 2, same layout as the two controllers)
+-- Left box X = (Screen width - 2 * Box width - Gap) / 2
+-- Right box X = Left box X + Box width + Gap
+-- Bottom box Y = Top box Y + Box height + Gap
+-- Text X = Box X + (Box width - Text width) / 2
+-- Text Y = Box Y + (Box height - Text height) / 2
 --
 -- SCOREBOARD WITH COLON
 -- Total width = 2 * Score width + Colon width + 2 * Gap
@@ -49,6 +53,20 @@ use work.graphics_pkg.all;
 ------------------------------------------------------------
 
 package screen_config_pkg is
+
+    ------------------------------------------------------------
+    -- Colors, 2 bits per channel (VGA Pmod)
+    ------------------------------------------------------------
+
+    -- Background: black
+    constant BG_RED   : std_logic_vector(1 downto 0) := "00";
+    constant BG_GREEN : std_logic_vector(1 downto 0) := "00";
+    constant BG_BLUE  : std_logic_vector(1 downto 0) := "00";
+
+    -- Everything drawn: white
+    constant FG_RED   : std_logic_vector(1 downto 0) := "11";
+    constant FG_GREEN : std_logic_vector(1 downto 0) := "11";
+    constant FG_BLUE  : std_logic_vector(1 downto 0) := "11";
 
     -- Spacing in unscaled bitmap columns
     constant CHAR_GAP : integer := 1;
@@ -82,32 +100,28 @@ package screen_config_pkg is
     -- Top edge of the MENU title
     constant MENU_TITLE_Y : integer := 40;
 
-    -- Number of game modes
-    constant MENU_ROW_COUNT : integer := 3;
+    -- Size of each selection box
+    constant MENU_BOX_WIDTH : integer := 260;
+    constant MENU_BOX_HEIGHT : integer := 64;
 
-    -- Horizontal size of each selection box
-    constant MENU_ROW_WIDTH : integer := 416;
+    -- Blank space between boxes, across and down
+    constant MENU_BOX_GAP : integer := 24;
 
-    -- Vertical size of each selection box
-    constant MENU_ROW_HEIGHT : integer := 56;
-
-    -- Blank vertical space between adjacent selection boxes
-    constant MENU_ROW_GAP : integer := 20;
-
-    -- Thickness of the unselected box outline
+    -- Thickness of the box outline
     constant MENU_ROW_BORDER : integer := 2;
 
-    -- Top edge of the first selection box
-    constant MENU_ROW_1_Y : integer := 140;
+    -- Top edge of the top row of boxes
+    constant MENU_ROW_1_Y : integer := 150;
 
-    -- Size of each bitmap cell in VGA pixels for the menu option text
-    constant MENU_OPTION_SCALE : integer := 4;
+    -- Size of each bitmap cell in VGA pixels for the box labels
+    constant MENU_OPTION_SCALE : integer := 3;
 
-    -- Size of each bitmap cell in VGA pixels for the HOLD BOTH TO SELECT message
+    -- Size of each bitmap cell in VGA pixels for the HOLD ONE BUTTON message
     constant MENU_MSG_SCALE : integer := 2;
 
-    -- Top edge of the HOLD BOTH TO SELECT message
-    constant MENU_MSG_Y : integer := 390;
+    -- Top edge of the HOLD ONE BUTTON message
+    constant MENU_MSG_Y : integer := 360;
+
 
     ------------------------------------------------------------
     -- Gameplay parameters
@@ -193,10 +207,10 @@ package screen_config_pkg is
     -- Blank horizontal space on each side of the final score colon
     constant WIN_SCORE_GAP : integer := 16;
 
-    -- Size of each bitmap cell in VGA pixels for the HOLD TO RETURN TO MENU message
+    -- Size of each bitmap cell in VGA pixels for the HOLD ALL 4 FOR MENU message
     constant WIN_MSG_SCALE : integer := 2;
 
-    -- Top edge of the HOLD TO RETURN TO MENU message
+    -- Top edge of the HOLD ALL 4 FOR MENU message
     constant WIN_MSG_Y : integer := 420;
 
     ------------------------------------------------------------
@@ -228,47 +242,58 @@ package screen_config_pkg is
     constant MENU_TITLE_HEIGHT : integer := CHAR_HEIGHT * MENU_TITLE_SCALE;
     constant MENU_TITLE_X : integer := (H_ACTIVE - MENU_TITLE_WIDTH) / 2;
 
-    -- Selection box positions
-    constant MENU_ROW_PITCH : integer := MENU_ROW_HEIGHT + MENU_ROW_GAP;
-    constant MENU_ROW_X : integer := (H_ACTIVE - MENU_ROW_WIDTH) / 2;
-    constant MENU_ROW_2_Y : integer := MENU_ROW_1_Y + MENU_ROW_PITCH;
-    constant MENU_ROW_3_Y : integer := MENU_ROW_2_Y + MENU_ROW_PITCH;
+    -- Box positions: left column, right column, top row, bottom row
+    constant MENU_LEFT_X : integer :=
+        (H_ACTIVE - 2*MENU_BOX_WIDTH - MENU_BOX_GAP) / 2;
+    constant MENU_RIGHT_X : integer :=
+        MENU_LEFT_X + MENU_BOX_WIDTH + MENU_BOX_GAP;
+    constant MENU_ROW_2_Y : integer :=
+        MENU_ROW_1_Y + MENU_BOX_HEIGHT + MENU_BOX_GAP;
 
-    -- Shared menu option geometry
+    -- Shared label geometry
     constant MENU_OPTION_HEIGHT : integer := CHAR_HEIGHT * MENU_OPTION_SCALE;
     constant MENU_OPTION_Y_OFFSET : integer :=
-        (MENU_ROW_HEIGHT - MENU_OPTION_HEIGHT) / 2;
+        (MENU_BOX_HEIGHT - MENU_OPTION_HEIGHT) / 2;
 
-    -- SINGLE PLAYER option
-    constant MENU_SINGLE_WIDTH : integer :=
-        (MSG_SINGLE_PLAYER'length * CHAR_PITCH - CHAR_GAP)
+    -- PRACTICE, top left (P1 up)
+    constant MENU_PRACTICE_WIDTH : integer :=
+        (MSG_PRACTICE'length * CHAR_PITCH - CHAR_GAP)
         * MENU_OPTION_SCALE;
-    constant MENU_SINGLE_X : integer :=
-        MENU_ROW_X + (MENU_ROW_WIDTH - MENU_SINGLE_WIDTH) / 2;
-    constant MENU_SINGLE_Y : integer := MENU_ROW_1_Y + MENU_OPTION_Y_OFFSET;
+    constant MENU_PRACTICE_X : integer :=
+        MENU_LEFT_X + (MENU_BOX_WIDTH - MENU_PRACTICE_WIDTH) / 2;
+    constant MENU_PRACTICE_Y : integer := MENU_ROW_1_Y + MENU_OPTION_Y_OFFSET;
 
-    -- TWO PLAYER option
-    constant MENU_TWO_WIDTH : integer :=
-        (MSG_TWO_PLAYER'length * CHAR_PITCH - CHAR_GAP)
-        * MENU_OPTION_SCALE;
-    constant MENU_TWO_X : integer :=
-        MENU_ROW_X + (MENU_ROW_WIDTH - MENU_TWO_WIDTH) / 2;
-    constant MENU_TWO_Y : integer := MENU_ROW_2_Y + MENU_OPTION_Y_OFFSET;
-
-    -- VS COMPUTER option
+    -- VS COMPUTER, bottom left (P1 down)
     constant MENU_CPU_WIDTH : integer :=
         (MSG_VS_COMPUTER'length * CHAR_PITCH - CHAR_GAP)
         * MENU_OPTION_SCALE;
     constant MENU_CPU_X : integer :=
-        MENU_ROW_X + (MENU_ROW_WIDTH - MENU_CPU_WIDTH) / 2;
-    constant MENU_CPU_Y : integer := MENU_ROW_3_Y + MENU_OPTION_Y_OFFSET;
+        MENU_LEFT_X + (MENU_BOX_WIDTH - MENU_CPU_WIDTH) / 2;
+    constant MENU_CPU_Y : integer := MENU_ROW_2_Y + MENU_OPTION_Y_OFFSET;
 
-    -- HOLD BOTH TO SELECT message
+    -- TWO PLAYER, top right (P2 up)
+    constant MENU_TWO_WIDTH : integer :=
+        (MSG_TWO_PLAYER'length * CHAR_PITCH - CHAR_GAP)
+        * MENU_OPTION_SCALE;
+    constant MENU_TWO_X : integer :=
+        MENU_RIGHT_X + (MENU_BOX_WIDTH - MENU_TWO_WIDTH) / 2;
+    constant MENU_TWO_Y : integer := MENU_ROW_1_Y + MENU_OPTION_Y_OFFSET;
+
+    -- START, bottom right (P2 down)
+    constant MENU_START_WIDTH : integer :=
+        (MSG_START'length * CHAR_PITCH - CHAR_GAP)
+        * MENU_OPTION_SCALE;
+    constant MENU_START_X : integer :=
+        MENU_RIGHT_X + (MENU_BOX_WIDTH - MENU_START_WIDTH) / 2;
+    constant MENU_START_Y : integer := MENU_ROW_2_Y + MENU_OPTION_Y_OFFSET;
+
+    -- HOLD ONE BUTTON message
     constant MENU_MSG_WIDTH : integer :=
         (MSG_SELECT'length * CHAR_PITCH - CHAR_GAP)
         * MENU_MSG_SCALE;
     constant MENU_MSG_HEIGHT : integer := CHAR_HEIGHT * MENU_MSG_SCALE;
     constant MENU_MSG_X : integer := (H_ACTIVE - MENU_MSG_WIDTH) / 2;
+
 
     ------------------------------------------------------------
     -- Shared scoreboard geometry
@@ -437,7 +462,7 @@ package screen_config_pkg is
     constant WIN_RIGHT_SCORE_X : integer :=
         WIN_COLON_X + WIN_COLON_WIDTH + WIN_SCORE_GAP;
 
-    -- HOLD TO RETURN TO MENU message
+    -- HOLD ALL 4 FOR MENU message
     constant WIN_MSG_WIDTH : integer :=
         (MSG_RETURN_MENU'length * CHAR_PITCH - CHAR_GAP)
         * WIN_MSG_SCALE;
