@@ -12,13 +12,13 @@ saying what the block does; ports for each block are in [interfaces.md](interfac
 | debounce | `rtl/platform/debounce.vhd` | Done | | Jaimin |
 | buttons | `rtl/platform/buttons.vhd` | Done | | Jaimin |
 | paddle | `rtl/game/paddle.vhd` | Written, compiles | Unit testbench next | Jaimin |
-| cpu_player | `rtl/game/cpu_player.vhd` | Empty | Delay and speed cap numbers (one difficulty) | |
+| cpu_player | `rtl/game/cpu_player.vhd` | Written, simulated in a full vs computer match | | Jaimin |
 | ball | `rtl/game/ball.vhd` | Written, compiles | Unit testbench next | Jaimin |
 | game_fsm | `rtl/game/game_fsm.vhd` | Written, compiles | Unit testbench next | Jaimin |
 | text_draw | `rtl/video/text_draw.vhd` | Written, simulated | | |
 | renderer | `rtl/video/renderer.vhd` | Written, all 8 screens simulated | | |
-| pong_top | `rtl/top/pong_top.vhd` | Written, builds to a bitstream | cpu_player for the right paddle | |
-| Pins | `constr/cmod_a7_pong.xdc` | Written, button pins are placeholders | The 4 real button pins | |
+| pong_top | `rtl/top/pong_top.vhd` | Written, cpu_player wired in, synthesizes | Pins from Farren's xdc | |
+| Pins | `constr/cmod_a7_pong.xdc` | Header only | Clock, VGA and the 4 button pins | Farren |
 
 Not started yet: unit testbenches (`tb/unit/`), system testbench (`tb/system/`), build and flash
 scripts (`scripts/`), verification plan (`docs/verif_plan.md`).

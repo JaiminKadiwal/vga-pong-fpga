@@ -23,6 +23,7 @@ entity ball is
         paddle_l_vel, paddle_r_vel : in signed(PADDLE_VEL_BITS - 1 downto 0);
         x : out signed(BALL_X_BITS - 1 downto 0); --whole pixels only
         y : out unsigned(BALL_Y_BITS - 1 downto 0);
+        going_right : out std_logic; --1 = dx > 0, for cpu_player
         events : out ball_events_t; --valid on the clock done is high
         done : out std_logic
     );
@@ -86,19 +87,20 @@ architecture arch of ball is
     end function;
 
 begin
-    x <= px(BALL_X_RAW_BITS - 1 downto FRACTION_BITS);
-    y <= py(BALL_Y_RAW_BITS - 1 downto FRACTION_BITS);
+    x <= px(BALL_X_RAW_BITS - 1 downto FRACTION_BITS); --Ignore fraction bits
+    y <= py(BALL_Y_RAW_BITS - 1 downto FRACTION_BITS); --Ignore fraction bits
+    going_right <= '1' when dx > 0 else '0'; --For CPU computer
 
-    x_sum <= px + resize(dx, BALL_X_RAW_BITS);
+    x_sum <= px + resize(dx, BALL_X_RAW_BITS); --Where ball lands
     y_sum <= signed(resize(py, BALL_Y_RAW_BITS + 1)) + resize(dy, BALL_Y_RAW_BITS + 1);
 
-    xo <= x_old(BALL_X_RAW_BITS - 1 downto FRACTION_BITS);
-    xn <= x_mv(BALL_X_RAW_BITS - 1 downto FRACTION_BITS);
-    yb <= y_mv(BALL_Y_RAW_BITS - 1 downto FRACTION_BITS);
+    xo <= x_old(BALL_X_RAW_BITS - 1 downto FRACTION_BITS); --x_old without fractions
+    xn <= x_mv(BALL_X_RAW_BITS - 1 downto FRACTION_BITS); --x_new without fractions
+    yb <= y_mv(BALL_Y_RAW_BITS - 1 downto FRACTION_BITS); --y_new without fractions
 
     -- Ball overlaps the paddle vertically, 1 bit wider so the adds can't wrap
-    over_l <= '1' when (resize(yb, PADDLE_Y_BITS + 1) + (BALL_HEIGHT - 1) >= paddle_l_y) and
-        (yb <= resize(paddle_l_y, PADDLE_Y_BITS + 1) + (PADDLE_HEIGHT - 1)) else '0';
+    over_l <= '1' when (resize(yb, PADDLE_Y_BITS + 1) + (BALL_HEIGHT - 1) >= paddle_l_y) and --ball's bottom is at or below paddle's top
+        (yb <= resize(paddle_l_y, PADDLE_Y_BITS + 1) + (PADDLE_HEIGHT - 1)) else '0'; --ball's top is at or above paddle's bottom
     over_r <= '1' when (resize(yb, PADDLE_Y_BITS + 1) + (BALL_HEIGHT - 1) >= paddle_r_y) and
         (yb <= resize(paddle_r_y, PADDLE_Y_BITS + 1) + (PADDLE_HEIGHT - 1)) else '0';
 
@@ -109,10 +111,10 @@ begin
     hit_w <= '1' when (right_is_wall = '1') and (dx > 0) and (xn > PRACTICE_BALL_MAX_X) else '0';
 
     -- New angle on a paddle hit
-    pad_y <= paddle_l_y when hit_l = '1' else paddle_r_y;
-    pad_vel <= paddle_l_vel when hit_l = '1' else paddle_r_vel;
-    offset <= resize(yb, PADDLE_Y_BITS + 1) + (BALL_HEIGHT - 1) - resize(pad_y, 10);
-    zone <= zone_of(offset);
+    pad_y <= paddle_l_y when hit_l = '1' else paddle_r_y; --Location of paddle that got hit
+    pad_vel <= paddle_l_vel when hit_l = '1' else paddle_r_vel; --how many pixels did it move?
+    offset <= resize(yb, PADDLE_Y_BITS + 1) + (BALL_HEIGHT - 1) - resize(pad_y, 10); --offset = ball's bottom - paddle's top
+    zone <= zone_of(offset); --Find zone from (0-7)
 
     level_nx <= level + 1 when (hit_cnt = HITS_PER_LEVEL - 1) and (level < MAX_SPEED_LEVEL) else level;
     hits_nx <= 0 when hit_cnt = HITS_PER_LEVEL - 1 else hit_cnt + 1;
@@ -123,7 +125,7 @@ begin
     nudge <= resize(pad_vel * PADDLE_NUDGE_FACTOR, 11); --vel / 8 px is vel x 2 in raw units
     dy_sum <= resize(dy_mv, 11) + bend + nudge;
     dy_hit <= dx_mag when dy_sum > dx_mag else --clamp to 45 degrees
-        - dx_mag when dy_sum <- dx_mag else
+        - dx_mag when dy_sum < (-dx_mag) else
         dy_sum;
 
     process (clk)

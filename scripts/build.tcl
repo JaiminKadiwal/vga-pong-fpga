@@ -26,6 +26,7 @@ add_files -norecurse [list \
     $repo/rtl/video/renderer.vhd \
     $repo/rtl/game/paddle.vhd \
     $repo/rtl/game/ball.vhd \
+    $repo/rtl/game/cpu_player.vhd \
     $repo/rtl/game/game_fsm.vhd \
     $repo/rtl/top/pong_top.vhd]
 add_files -fileset constrs_1 -norecurse [list $repo/constr/cmod_a7_pong.xdc] ;# list: the path has spaces

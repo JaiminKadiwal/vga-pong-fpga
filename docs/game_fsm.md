@@ -12,7 +12,8 @@ Diagram: [img/game_fsm.drawio](img/game_fsm.drawio).
 
 | State | Meaning | `freeze_paddles` | `freeze_ball` | `ui.screen` |
 |---|---|---|---|---|
-| MENU | Pick a mode. Power-up, any exit, and `locked` = 0 all land here. | 1 | 1 | MENU |
+| WELCOME | Title screen. Power-up and `locked` = 0 land here. | 1 | 1 | WELCOME |
+| MENU | Pick a mode. Every exit lands here. | 1 | 1 | MENU |
 | SERVE | Ball sits in the center for 90 frames. Paddles can move, so players can line up. | 0 | 1 | GAME |
 | PLAY | Ball in play, waiting for an out event. | 0 | 0 | GAME |
 | WINNER | Final score on screen until the players leave. | 1 | 1 | WINNER |
@@ -27,10 +28,12 @@ happens on the arrow out of PLAY.
 
 ## Arrows
 
-All holds are 60 frames (`HOLD_FRAMES`), counted the way interfaces.md describes.
+All holds are 60 frames (`SELECT_HOLD_FRAMES` for menu picks, `EXIT_HOLD_FRAMES` for exits), counted
+the way interfaces.md describes.
 
 | From | To | When |
 |---|---|---|
+| WELCOME | MENU | Any button pressed (no hold needed) |
 | MENU | MENU | A mode label (PRACTICE, VS COMPUTER, 2 PLAYER) is held |
 | MENU | SERVE | START is held |
 | SERVE | PLAY | The pause counter reaches 90 |
@@ -39,7 +42,7 @@ All holds are 60 frames (`HOLD_FRAMES`), counted the way interfaces.md describes
 | PLAY | WINNER | An out event, the mode is not PRACTICE, and `score + 1 = 7` |
 | PLAY | MENU | All four held (exit) |
 | WINNER | MENU | All four held |
-| any | MENU | `locked` = 0 |
+| any | WELCOME | `locked` = 0 |
 
 `score` in the win check is the score of the player who just won the point, read before the +1
 lands. On that clock edge the register still holds the old value, so the check is `score + 1 = 7`
@@ -52,6 +55,7 @@ Leaving WINNER takes all four buttons, the same gesture as leaving a match. This
 
 | Arrow | Actions |
 |---|---|
+| WELCOME to MENU | Set `wait_release`, so the press that left WELCOME can't also pick a mode. |
 | MENU to MENU | `menu_sel` = the held mode. Set `wait_release`. |
 | MENU to SERVE | Pulse `recenter` and `serve`. `serve_dir` = 0 (toward P1). `mode` = `menu_sel`. Both scores to 0, pause counter to 0. Set `wait_release`. |
 | SERVE to PLAY | Nothing. `freeze_ball` drops because the state changed. |
@@ -94,7 +98,7 @@ other modes the FSM ignores hits. The ball handles its own speed steps.
 
 | Register | Width | Start value | Notes |
 |---|---|---|---|
-| state | 4 states | MENU | |
+| state | 5 states | WELCOME | |
 | `menu_sel` | `mode_t` | TWO_PLAYER | REQ-GAM-02 |
 | `mode` | `mode_t` | TWO_PLAYER | Loaded from `menu_sel` on START |
 | `score_l`, `score_r` | unsigned(6 downto 0) | 0 | In practice: streak and best |
@@ -102,7 +106,7 @@ other modes the FSM ignores hits. The ball handles its own speed steps.
 | `serve_dir` | std_logic | 0 | |
 | `serve_up` | std_logic | 0 | |
 | Pause counter | 7 bits | 0 | Counts to 90 |
-| Hold counter | 6 bits | 0 | Counts to 60 |
+| Hold counter | 8 bits (`HOLD_COUNTER_BITS`) | 0 | Counts up while the same pattern is held, stops at 255 |
 | Last `held` pattern | 4 bits | 0000 | So the hold counter knows when the pattern changes |
 | `wait_release` | std_logic | 0 | 1 = nothing acts until `held` = 0000 |
 

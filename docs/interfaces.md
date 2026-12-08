@@ -99,10 +99,18 @@ In `pong_top` the output is the signal `held`.
 | Port | Dir | Type | Meaning |
 |---|---|---|---|
 | `start` | in | std_logic | Pulse, `frame_tick` |
-| `ball_x` | in | signed(10 downto 0) | Ball position from last frame |
+| `enable` | in | std_logic | Level. 1 in vs computer mode. 0 = no presses, target back to the middle |
 | `ball_y` | in | unsigned(8 downto 0) | Ball position from last frame |
+| `going_right` | in | std_logic | From ball. 1 = ball heading toward the computer |
 | `paddle_y` | in | unsigned(8 downto 0) | Right paddle position |
 | `up`, `down` | out | std_logic | Level, held for the frame |
+
+How it plays:
+- Every `CPU_REACTION_FRAMES` (9) frames it picks a target for its paddle's center: the ball's
+  center if the ball is coming toward it, the middle of the field (y 246) if the ball is going away.
+- Every frame it presses down if its center is more than `CPU_DEAD_ZONE` (8) px above the target,
+  up if more than 8 px below, nothing in between.
+- Its paddle moves at `CPU_PADDLE_SPEED` (5) px per frame instead of 8, so steep fast balls get past.
 
 In `pong_top`, paddle R takes `up`/`down` from P2 `held` in 2 player mode and from `cpu_player` in
 vs computer mode. `max_speed` comes from the mode too.
@@ -121,6 +129,7 @@ vs computer mode. `max_speed` comes from the mode too.
 | `paddle_l_vel`, `paddle_r_vel` | in | signed(4 downto 0) | This frame's paddle movement |
 | `x` | out | signed(10 downto 0) | Whole pixel only |
 | `y` | out | unsigned(8 downto 0) | Whole pixel only |
+| `going_right` | out | std_logic | 1 = dx > 0. For `cpu_player` |
 | `events` | out | `ball_events_t` | Valid only on the clock `done` is high |
 | `done` | out | std_logic | Pulse when the update is finished |
 
@@ -196,10 +205,6 @@ The ball can be partly off screen when it scores. The renderer only draws pixels
 
 The speed-step hit count lives inside the ball, separate from the displayed scores, so stopping the
 display at 99 never stops the speed steps.
-
-## Open
-
-- `cpu_player` speed cap and delay values (ports are final).
 
 Collision rules, fixed-point format, angle and speed tables are in [ball.md](ball.md). The packages and their main
 values are in [rtl/pkg/README.md](../rtl/pkg/README.md).

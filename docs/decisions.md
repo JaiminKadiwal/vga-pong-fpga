@@ -134,7 +134,7 @@ edge detect and the pending register from 010 is gone.
 
 Vs computer has one difficulty. A second level would need a second menu screen, and with only four
 buttons there is no clean way to pick it. The computer's delay and `max_speed` are fixed constants
-in `pong_pkg`, tuned so a human can win.
+in `game_config_pkg`, tuned so a human can win.
 
 ## 013: Paddle speed doubles every 8 frames
 

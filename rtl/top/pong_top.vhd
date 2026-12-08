@@ -1,7 +1,7 @@
 -- pong_top
 -- Wiring only: clock, buttons, the game blocks and the renderer.
 -- One update per frame runs down a chain: frame_tick -> paddles -> ball -> game_fsm.
--- Right paddle: P2 buttons in every mode for now (cpu_player not written yet).
+-- Right paddle: P2 buttons, or cpu_player in VS COMPUTER (slower, CPU_PADDLE_SPEED).
 -- Ports and timing: docs/interfaces.md
 
 library IEEE;
@@ -40,10 +40,16 @@ architecture arch of pong_top is
     signal ball_x : signed(BALL_X_BITS-1 downto 0);
     signal ball_y : unsigned(BALL_Y_BITS-1 downto 0);
     signal events : ball_events_t;
-    signal ball_done : std_logic;
+    signal ball_done, ball_right : std_logic;
+
+    -- Computer opponent
+    signal cpu_on, cpu_up, cpu_down, r_up, r_down : std_logic;
+    signal r_speed : unsigned(PADDLE_MAX_SPEED_BITS-1 downto 0);
 
     constant PLAYER_SPEED : unsigned(PADDLE_MAX_SPEED_BITS-1 downto 0) :=
         to_unsigned(PADDLE_SPEED, PADDLE_MAX_SPEED_BITS);
+    constant CPU_SPEED : unsigned(PADDLE_MAX_SPEED_BITS-1 downto 0) :=
+        to_unsigned(CPU_PADDLE_SPEED, PADDLE_MAX_SPEED_BITS);
 begin
     u_clock : entity work.clocking
         port map (clk_12 => clk_12, clk => clk, locked => locked);
@@ -63,7 +69,7 @@ begin
 
     u_paddle_r : entity work.paddle
         port map (clk => clk, start => frame_tick, freeze => freeze_paddles, recenter => recenter,
-                  up => held(P2_UP_BIT), down => held(P2_DOWN_BIT), max_speed => PLAYER_SPEED,
+                  up => r_up, down => r_down, max_speed => r_speed,
                   y => paddle_r_y, vel => paddle_r_vel, done => paddle_r_done);
 
     -- Ball moves after the paddles, against this frame's paddles
@@ -72,7 +78,18 @@ begin
                   serve_dir => serve_dir, serve_up => serve_up, right_is_wall => right_is_wall,
                   paddle_l_y => paddle_l_y, paddle_r_y => paddle_r_y,
                   paddle_l_vel => paddle_l_vel, paddle_r_vel => paddle_r_vel,
-                  x => ball_x, y => ball_y, events => events, done => ball_done);
+                  x => ball_x, y => ball_y, going_right => ball_right, events => events, done => ball_done);
+
+    -- Computer: decides on frame_tick, the paddle uses it on the next frame
+    cpu_on <= '1' when mode = VS_COMPUTER else '0';
+
+    u_cpu : entity work.cpu_player
+        port map (clk => clk, start => frame_tick, enable => cpu_on, ball_y => ball_y, going_right => ball_right,
+                  paddle_y => paddle_r_y, up => cpu_up, down => cpu_down);
+
+    r_up <= cpu_up when cpu_on = '1' else held(P2_UP_BIT);
+    r_down <= cpu_down when cpu_on = '1' else held(P2_DOWN_BIT);
+    r_speed <= CPU_SPEED when cpu_on = '1' else PLAYER_SPEED;
 
     -- FSM reads the ball's events last
     u_fsm : entity work.game_fsm
